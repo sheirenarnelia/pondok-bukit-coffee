@@ -29,12 +29,14 @@ public class AdminDashboardActivity extends AppCompatActivity {
         btnManageOrders.setOnClickListener(v -> {
             Intent intent = new Intent(
                     this, AdminOrderListActivity.class);
+            intent.putExtra("IS_ADMIN_SESSION", true);
             startActivity(intent);
         });
 
         btnManageMenu.setOnClickListener(v -> {
             Intent intent = new Intent(
                     this, AdminMenuActivity.class);
+            intent.putExtra("IS_ADMIN_SESSION", true);
             startActivity(intent);
         });
 

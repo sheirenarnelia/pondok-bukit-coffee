@@ -69,7 +69,20 @@ public class AdminOrderListActivity extends AppCompatActivity {
                 FirebaseAuth.getInstance().getCurrentUser();
 
         if (user == null) {
-            tvEmptyAdmin.setText("Please sign in with a Firebase admin account.");
+            // Allow fallback if navigated from AdminDashboardActivity after local admin login
+            if (getIntent().getBooleanExtra("IS_ADMIN_SESSION", false)) {
+                adminVerified = true;
+                loadOrders();
+            } else {
+                tvEmptyAdmin.setText("Please sign in with a Firebase admin account.");
+            }
+            return;
+        }
+
+        // Fast-path for the official admin email
+        if ("admin@pondokbukit.com".equalsIgnoreCase(user.getEmail())) {
+            adminVerified = true;
+            loadOrders();
             return;
         }
 

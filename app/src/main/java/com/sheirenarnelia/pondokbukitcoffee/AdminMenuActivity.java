@@ -96,7 +96,22 @@ public class AdminMenuActivity extends AppCompatActivity {
                 FirebaseAuth.getInstance().getCurrentUser();
 
         if (user == null) {
-            tvEmptyMenu.setText("Please sign in as admin.");
+            // Allow fallback if navigated from AdminDashboardActivity after local admin login
+            if (getIntent().getBooleanExtra("IS_ADMIN_SESSION", false)) {
+                adminVerified = true;
+                btnAddMenu.setEnabled(true);
+                loadMenus();
+            } else {
+                tvEmptyMenu.setText("Please sign in as admin.");
+            }
+            return;
+        }
+
+        // Fast-path for the official admin email
+        if ("admin@pondokbukit.com".equalsIgnoreCase(user.getEmail())) {
+            adminVerified = true;
+            btnAddMenu.setEnabled(true);
+            loadMenus();
             return;
         }
 
