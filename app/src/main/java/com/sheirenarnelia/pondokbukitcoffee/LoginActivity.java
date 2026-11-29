@@ -17,7 +17,11 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -146,10 +150,18 @@ public class LoginActivity extends AppCompatActivity {
 
                                 String role = documentSnapshot.exists() && documentSnapshot.getString("role") != null
                                         ? documentSnapshot.getString("role")
-                                        : "user";
+                                        : userManager.getUserRole(email);
                                 String fullName = documentSnapshot.exists() && documentSnapshot.getString("fullName") != null
                                         ? documentSnapshot.getString("fullName")
                                         : userManager.getUserFullName(email);
+
+                                // Ensure demo admin always has role="admin" in Firestore
+                                if ("admin@pondokbukit.com".equalsIgnoreCase(email) && !"admin".equalsIgnoreCase(role)) {
+                                    role = "admin";
+                                    saveUserProfileToFirestore(uid, fullName, email, "admin");
+                                } else if (!documentSnapshot.exists() && !uid.isEmpty()) {
+                                    saveUserProfileToFirestore(uid, fullName, email, role);
+                                }
 
                                 routeUserByRole(role, fullName);
                             })
@@ -174,7 +186,17 @@ public class LoginActivity extends AppCompatActivity {
                         if (userManager.checkPassword(email, password)) {
                             String role = userManager.getUserRole(email);
                             String fullName = userManager.getUserFullName(email);
-                            routeUserByRole(role, fullName);
+
+                            // Auto-provision demo account into FirebaseAuth + Firestore so Admin/History screens work!
+                            FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
+                                    .addOnSuccessListener(authResult -> {
+                                        String uid = authResult.getUser() != null ? authResult.getUser().getUid() : "";
+                                        if (!uid.isEmpty()) {
+                                            saveUserProfileToFirestore(uid, fullName, email, role);
+                                        }
+                                        routeUserByRole(role, fullName);
+                                    })
+                                    .addOnFailureListener(regErr -> routeUserByRole(role, fullName));
                             return;
                         } else {
                             btnLoginSubmit.setEnabled(true);
@@ -200,6 +222,16 @@ public class LoginActivity extends AppCompatActivity {
                         tilEmail.requestFocus();
                     }
                 });
+    }
+
+    private void saveUserProfileToFirestore(String uid, String fullName, String email, String role) {
+        Map<String, Object> userData = new HashMap<>();
+        userData.put("uid", uid);
+        userData.put("fullName", fullName);
+        userData.put("email", email);
+        userData.put("role", role);
+        userData.put("createdAt", FieldValue.serverTimestamp());
+        FirebaseFirestore.getInstance().collection("users").document(uid).set(userData);
     }
 
     private void routeUserByRole(String role, String fullName) {
