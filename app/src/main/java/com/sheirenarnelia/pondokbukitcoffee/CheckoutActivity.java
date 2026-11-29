@@ -46,13 +46,17 @@ public class CheckoutActivity extends AppCompatActivity {
     private ImageButton btnBackCheckout;
 
     private final NumberFormat currencyFormatter = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+    private FirebaseFirestore db; // Tambahan inisialisasi Firebase
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_checkout);
 
-        // Initialize Views
+        // Inisialisasi Firebase
+        db = FirebaseFirestore.getInstance();
+
+   
         rgOrderType = findViewById(R.id.rgOrderType);
         rbDineIn = findViewById(R.id.rbDineIn);
         rbPickup = findViewById(R.id.rbPickup);
@@ -95,7 +99,27 @@ public class CheckoutActivity extends AppCompatActivity {
                 "Pay at Cashier (Cash)",
                 "QRIS / Instant E-Wallet"
         };
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, paymentOptions);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, paymentOptions) {
+            @Override
+            public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                View view = super.getView(position, convertView, parent);
+                TextView tv = view.findViewById(android.R.id.text1);
+                tv.setTextColor(getResources().getColor(R.color.brand_espresso));
+                tv.setTextSize(15f);
+                return view;
+            }
+
+            @Override
+            public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
+                View view = super.getDropDownView(position, convertView, parent);
+                TextView tv = view.findViewById(android.R.id.text1);
+                tv.setTextColor(getResources().getColor(R.color.brand_espresso));
+                tv.setTextSize(15f);
+                tv.setPadding(24, 24, 24, 24);
+                return view;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spPaymentMethod.setAdapter(adapter);
 
         // Toggle between Cash message and QRIS view
@@ -174,6 +198,8 @@ public class CheckoutActivity extends AppCompatActivity {
         orderData.put("note", fullNote);
         orderData.put("status", Order.STATUS_DIPROSES);
         orderData.put("total", (double) totalAmount);
+        orderData.put("subtotal", (double) cm.getSubtotal());
+        orderData.put("tax", (double) cm.getTax());
         orderData.put("createdAt", new Date());
 
         List<Map<String, Object>> itemsList = new ArrayList<>();

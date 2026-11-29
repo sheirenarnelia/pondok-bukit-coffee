@@ -19,7 +19,9 @@ import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -100,22 +102,21 @@ public class DetailMenuActivity extends AppCompatActivity {
     private void extractIntentData() {
         if (getIntent() != null && getIntent().hasExtra("menu_item")) {
             menuItem = (MenuItem) getIntent().getSerializableExtra("menu_item");
-        }
+            if (menuItem != null) {
+                tvDetailName.setText(menuItem.getName());
+                tvDetailDescription.setText(menuItem.getDescription());
+                basePrice = menuItem.getPrice();
 
-        if (menuItem != null) {
-            tvDetailName.setText(menuItem.getName());
-            tvDetailDescription.setText(menuItem.getDescription());
-            basePrice = menuItem.getPrice();
+                String cat = menuItem.getCategory() != null ? menuItem.getCategory() : "Coffee";
+                isCoffee = cat.equalsIgnoreCase("Coffee");
+                isNonCoffee = cat.equalsIgnoreCase("Non-Coffee");
+                isFood = !isCoffee && !isNonCoffee;
 
-            String category = menuItem.getCategory() != null ? menuItem.getCategory() : "";
-            isCoffee = category.equalsIgnoreCase("Coffee");
-            isNonCoffee = category.equalsIgnoreCase("Non-Coffee");
-            isFood = category.equalsIgnoreCase("Main Course") || category.equalsIgnoreCase("Snacks");
-
-            if (menuItem.getImageUrl() != null && !menuItem.getImageUrl().isEmpty()) {
                 Glide.with(this)
                         .load(menuItem.getImageUrl())
                         .placeholder(R.drawable.ic_launcher_background)
+                        .error(R.drawable.ic_launcher_background)
+                        .centerCrop()
                         .into(ivDetailPhoto);
             }
         }
@@ -123,26 +124,28 @@ public class DetailMenuActivity extends AppCompatActivity {
 
     private void setupDynamicForm() {
         if (isCoffee) {
-            // Minuman Kopi: Ada Hot/Ice
             llTemperature.setVisibility(View.VISIBLE);
+            rbIced.setChecked(true);
+
             tvSelectionTitle.setText("Cup Size");
-            rbOption1.setText("Regular (Standard 12 oz)");
+            rbOption1.setText("Regular");
             rbOption2.setText("Large (+Rp 4.000)");
 
             tvAddonsTitle.setText("Coffee Add-ons");
             cbAddon1.setText("Extra Espresso Shot (+Rp 5.000)");
-            cbAddon2.setText("Oat Milk Substitute (+Rp 7.000)");
+            cbAddon2.setText("Plant-based Oat Milk (+Rp 7.000)");
             cbAddon3.setVisibility(View.GONE);
-            etNotes.setHint("e.g., Less sweet, extra ice, normal foam...");
+            etNotes.setHint("e.g., Less sweet, less ice, normal sugar...");
 
         } else if (isNonCoffee) {
-            // Minuman Non-Kopi: Ada Hot/Ice + Topping Boba/Cream Cheese
             llTemperature.setVisibility(View.VISIBLE);
+            rbIced.setChecked(true);
+
             tvSelectionTitle.setText("Cup Size");
-            rbOption1.setText("Regular (Standard 12 oz)");
+            rbOption1.setText("Regular");
             rbOption2.setText("Large (+Rp 4.000)");
 
-            tvAddonsTitle.setText("Special Toppings");
+            tvAddonsTitle.setText("Toppings");
             cbAddon1.setText("Cream Cheese (+Rp 5.000)");
             cbAddon2.setText("Chewy Boba (+Rp 4.000)");
             cbAddon3.setVisibility(View.VISIBLE);
@@ -150,7 +153,6 @@ public class DetailMenuActivity extends AppCompatActivity {
             etNotes.setHint("e.g., Less ice, 50% sugar...");
 
         } else {
-            // Makanan (Main Course & Snacks): Sembunyikan Hot/Ice!
             llTemperature.setVisibility(View.GONE);
             tvSelectionTitle.setText("Portion & Spiciness");
             rbOption1.setText("Regular (Mild / Normal)");
@@ -202,16 +204,16 @@ public class DetailMenuActivity extends AppCompatActivity {
         addonsExtra = 0;
 
         if (isCoffee) {
-            if (cbAddon1.isChecked()) addonsExtra += 5000; // Extra Shot
-            if (cbAddon2.isChecked()) addonsExtra += 7000; // Oat Milk
+            if (cbAddon1.isChecked()) addonsExtra += 5000;
+            if (cbAddon2.isChecked()) addonsExtra += 7000;
         } else if (isNonCoffee) {
-            if (cbAddon1.isChecked()) addonsExtra += 5000; // Cream Cheese
-            if (cbAddon2.isChecked()) addonsExtra += 4000; // Boba
-            if (cbAddon3.isChecked()) addonsExtra += 5000; // Sea Salt Cream
+            if (cbAddon1.isChecked()) addonsExtra += 5000;
+            if (cbAddon2.isChecked()) addonsExtra += 4000;
+            if (cbAddon3.isChecked()) addonsExtra += 5000;
         } else {
-            if (cbAddon1.isChecked()) addonsExtra += 5000; // Nasi
-            if (cbAddon2.isChecked()) addonsExtra += 5000; // Telur
-            if (cbAddon3.isChecked()) addonsExtra += 5000; // Es Teh Manis
+            if (cbAddon1.isChecked()) addonsExtra += 5000;
+            if (cbAddon2.isChecked()) addonsExtra += 5000;
+            if (cbAddon3.isChecked()) addonsExtra += 5000;
         }
 
         updatePriceDisplay();
@@ -237,65 +239,66 @@ public class DetailMenuActivity extends AppCompatActivity {
             selectedTemperature = (rgTemperature.getCheckedRadioButtonId() == R.id.rbHot) ? "Hot" : "Iced";
         }
 
-        StringBuilder addons = new StringBuilder();
+        List<String> toppingsList = new ArrayList<>();
         if (isCoffee) {
-            if (cbAddon1.isChecked()) addons.append("Extra Shot, ");
-            if (cbAddon2.isChecked()) addons.append("Oat Milk, ");
+            if (cbAddon1.isChecked()) toppingsList.add("Extra Shot");
+            if (cbAddon2.isChecked()) toppingsList.add("Oat Milk");
         } else if (isNonCoffee) {
-            if (cbAddon1.isChecked()) addons.append("Cream Cheese, ");
-            if (cbAddon2.isChecked()) addons.append("Boba, ");
-            if (cbAddon3.isChecked()) addons.append("Sea Salt Cream, ");
+            if (cbAddon1.isChecked()) toppingsList.add("Cream Cheese");
+            if (cbAddon2.isChecked()) toppingsList.add("Boba");
+            if (cbAddon3.isChecked()) toppingsList.add("Sea Salt Cream");
         } else {
-            if (cbAddon1.isChecked()) addons.append("Extra Nasi, ");
-            if (cbAddon2.isChecked()) addons.append("Extra Telur, ");
-            if (cbAddon3.isChecked()) addons.append("Es Teh Manis, ");
+            if (cbAddon1.isChecked()) toppingsList.add("Extra Nasi");
+            if (cbAddon2.isChecked()) toppingsList.add("Extra Telur");
+            if (cbAddon3.isChecked()) toppingsList.add("Es Teh Manis");
         }
-        String addonString = addons.length() > 0 ? addons.substring(0, addons.length() - 2) : "None";
 
-        String notes = etNotes.getText().toString().trim();
-        if (notes.isEmpty()) notes = "-";
-
-        String userId = (auth.getCurrentUser() != null) ? auth.getCurrentUser().getUid() : "guest_user";
-
-        Map<String, Object> cartItem = new HashMap<>();
-        cartItem.put("menuId", menuItem != null ? menuItem.getId() : "item");
-        cartItem.put("name", menuItem != null ? menuItem.getName() : "Item");
-        cartItem.put("unitPrice", basePrice + sizeExtra + addonsExtra);
-        cartItem.put("quantity", quantity);
-        cartItem.put("totalPrice", totalPrice);
-        cartItem.put("temperature", selectedTemperature);
-        cartItem.put("optionSize", selectedOption);
-        cartItem.put("addons", addonString);
-        cartItem.put("notes", notes);
-        cartItem.put("timestamp", System.currentTimeMillis());
-
-        // Add to local CartManager so CartActivity shows it immediately
-        java.util.List<String> addonsList = new java.util.ArrayList<>();
-        if (!"None".equals(addonString)) {
-            for (String a : addonString.split(", ")) {
-                addonsList.add(a);
-            }
+        String notesInput = etNotes.getText().toString().trim();
+        StringBuilder fullNotes = new StringBuilder();
+        if (!selectedTemperature.equals("N/A")) {
+            fullNotes.append("[").append(selectedTemperature).append("] ");
         }
-        String sizeDisplay = !"N/A".equals(selectedTemperature)
-                ? selectedTemperature + " • " + selectedOption
-                : selectedOption;
+        if (!notesInput.isEmpty() && !notesInput.equals("-")) {
+            fullNotes.append(notesInput);
+        }
+        String finalNotes = fullNotes.length() > 0 ? fullNotes.toString().trim() : "-";
 
-        CartItem localCartItem = new CartItem(
-                menuItem != null ? menuItem.getId() : "m1",
-                menuItem != null ? menuItem.getName() : "Pondok Bukit Coffee",
-                sizeDisplay,
-                addonsList,
-                notes,
-                (int) (basePrice + sizeExtra + addonsExtra),
+        int actualUnitPrice = (int) (basePrice + sizeExtra + addonsExtra);
+        int baseParam = actualUnitPrice - ("Large".equalsIgnoreCase(selectedOption) ? 5000 : 0) - (toppingsList.size() * 5000);
+
+        // 1. Simpan langsung ke CartManager (Keranjang lokal Sheiren langsung terisi!)
+        CartItem cartItemObj = new CartItem(
+                menuItem != null ? menuItem.getId() : "item",
+                menuItem != null ? menuItem.getName() : "Item",
+                selectedOption,
+                toppingsList,
+                finalNotes,
+                baseParam,
                 quantity
         );
-        CartManager.getInstance().addItem(localCartItem);
+        CartManager.getInstance().addItem(cartItemObj);
 
-        // Save to Firestore under 'cart' collection in background (non-blocking)
-        db.collection("users").document(userId)
-                .collection("cart")
-                .add(cartItem);
+        // 2. Simpan juga ke Firestore cart sebagai backup secara background
+        try {
+            String userId = (auth.getCurrentUser() != null) ? auth.getCurrentUser().getUid() : "guest_user";
+            Map<String, Object> cartItemMap = new HashMap<>();
+            cartItemMap.put("menuId", menuItem != null ? menuItem.getId() : "item");
+            cartItemMap.put("name", menuItem != null ? menuItem.getName() : "Item");
+            cartItemMap.put("unitPrice", actualUnitPrice);
+            cartItemMap.put("quantity", quantity);
+            cartItemMap.put("totalPrice", (long) actualUnitPrice * quantity);
+            cartItemMap.put("temperature", selectedTemperature);
+            cartItemMap.put("optionSize", selectedOption);
+            cartItemMap.put("addons", String.join(", ", toppingsList));
+            cartItemMap.put("notes", finalNotes);
+            cartItemMap.put("timestamp", System.currentTimeMillis());
 
+            db.collection("users").document(userId)
+                    .collection("cart")
+                    .add(cartItemMap);
+        } catch (Exception ignored) {}
+
+        // 3. Tampilkan pesan sukses & langsung tutup kembali ke halaman menu
         Toast.makeText(this, "Added " + quantity + "x " + (menuItem != null ? menuItem.getName() : "Item") + " to cart!", Toast.LENGTH_SHORT).show();
         finish();
     }
