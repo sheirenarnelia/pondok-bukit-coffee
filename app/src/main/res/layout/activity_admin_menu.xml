@@ -1,69 +1,106 @@
-
+<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="20dp"
-    android:background="@color/brand_cream_bg">
+    android:background="@color/brand_cream_bg"
+    tools:context=".AdminMenuActivity">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnBackMenu"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:text="Back"
-        android:textAllCaps="false"
-        android:textColor="@color/brand_espresso"
-        app:strokeColor="@color/brand_border"
-        app:cornerRadius="14dp"/>
-
-    <TextView
+    <!-- Top Bar -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/clTopBar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Manage Menu"
-        android:textSize="26sp"
-        android:textStyle="bold"
-        android:textColor="@color/brand_espresso"/>
+        android:layout_height="64dp"
+        android:background="@color/brand_surface"
+        android:paddingHorizontal="16dp">
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="Add, edit and delete menu items."
-        android:textSize="15sp"
-        android:textColor="@color/brand_roast"/>
+        <ImageButton
+            android:id="@+id/btnBackMenu"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:src="@drawable/ic_arrow_back"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnAddMenu"
-        android:layout_width="match_parent"
-        android:layout_height="54dp"
-        android:layout_marginTop="20dp"
-        android:text="+ Add New Menu"
-        android:textAllCaps="false"
-        android:textColor="@color/white"
-        app:backgroundTint="@color/brand_terracotta"
-        app:cornerRadius="14dp"/>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="Manage Menu"
+            android:textColor="@color/brand_espresso"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    <TextView
-        android:id="@+id/tvEmptyMenu"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:gravity="center"
-        android:text="Loading menu..."
-        android:textColor="@color/brand_roast"
-        android:textSize="15sp"/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvAdminMenu"
+    <!-- Main Content -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="16dp"
-        android:clipToPadding="false"
-        android:paddingBottom="16dp"/>
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Heading -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Manage Menu"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:textColor="@color/brand_espresso" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Add, edit and delete menu items."
+            android:textSize="15sp"
+            android:textColor="@color/brand_roast" />
+
+        <!-- Add New Menu Button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAddMenu"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="20dp"
+            android:text="+ Add New Menu"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/brand_terracotta"
+            app:cornerRadius="14dp" />
+
+        <!-- Empty State -->
+        <TextView
+            android:id="@+id/tvEmptyMenu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:text="Loading menu..."
+            android:textColor="@color/brand_roast"
+            android:textSize="15sp" />
+
+        <!-- Menu List -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvAdminMenu"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="16dp"
+            android:clipToPadding="false"
+            android:paddingBottom="16dp" />
+
+    </LinearLayout>
 
 </LinearLayout>

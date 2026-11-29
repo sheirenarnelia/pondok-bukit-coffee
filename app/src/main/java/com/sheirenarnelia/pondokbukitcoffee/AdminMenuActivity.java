@@ -1,10 +1,10 @@
-
 package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -53,7 +53,7 @@ public class AdminMenuActivity extends AppCompatActivity {
         tvEmptyMenu = findViewById(R.id.tvEmptyMenu);
         btnAddMenu = findViewById(R.id.btnAddMenu);
 
-        MaterialButton btnBack =
+        ImageButton btnBack =
                 findViewById(R.id.btnBackMenu);
 
         btnBack.setOnClickListener(v -> finish());

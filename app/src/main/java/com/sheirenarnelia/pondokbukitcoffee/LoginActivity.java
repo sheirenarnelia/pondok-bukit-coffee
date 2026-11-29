@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.util.Patterns;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -16,23 +17,30 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.auth.FirebaseAuthInvalidUserException;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 public class LoginActivity extends AppCompatActivity {
+
+    private static final String TAG = "LoginActivity";
+    private static final long LOGIN_TIMEOUT_MS = 15000;
 
     private TextInputLayout tilEmail, tilPassword;
     private TextInputEditText etEmail, etPassword;
     private MaterialButton btnLoginSubmit;
     private TextView tvGoToRegister;
-    private UserManager userManager;
+
+    private Handler timeoutHandler;
+    private Runnable timeoutRunnable;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
-
-        userManager = new UserManager(this);
 
         // Initialize Views
         tilEmail = findViewById(R.id.tilEmail);
@@ -62,6 +70,14 @@ public class LoginActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (timeoutHandler != null && timeoutRunnable != null) {
+            timeoutHandler.removeCallbacks(timeoutRunnable);
+        }
+    }
+
     private void setupErrorClearing() {
         etEmail.addTextChangedListener(new SimpleTextWatcher() {
             @Override
@@ -83,7 +99,8 @@ public class LoginActivity extends AppCompatActivity {
         tilPassword.setError(null);
 
         String email = etEmail.getText() != null ? etEmail.getText().toString().trim() : "";
-        String password = etPassword.getText() != null ? etPassword.getText().toString().trim() : "";
+        // Password is sent to Firebase exactly as typed (no trim), so it matches the registered password
+        String password = etPassword.getText() != null ? etPassword.getText().toString() : "";
 
         boolean isValid = true;
 
@@ -114,54 +131,77 @@ public class LoginActivity extends AppCompatActivity {
         btnLoginSubmit.setText("Signing in...");
 
         final boolean[] isHandled = {false};
-        Handler timeoutHandler = new Handler(Looper.getMainLooper());
-        Runnable timeoutRunnable = () -> {
+        timeoutHandler = new Handler(Looper.getMainLooper());
+        // Timeout only shows an error. It never logs the user in.
+        timeoutRunnable = () -> {
             if (!isHandled[0] && !isFinishing()) {
                 isHandled[0] = true;
-                if (userManager.isEmailRegistered(email) && userManager.checkPassword(email, password)) {
-                    String role = userManager.getUserRole(email);
-                    String fullName = userManager.getUserFullName(email);
-                    routeUserByRole(role, fullName);
-                } else {
-                    btnLoginSubmit.setEnabled(true);
-                    btnLoginSubmit.setText(R.string.btn_login);
-                    tilEmail.setError("Connection timeout. Please check your network and try again.");
-                    tilEmail.requestFocus();
-                }
+                resetLoginButton();
+                tilEmail.setError("Connection timeout. Please check your network and try again.");
+                tilEmail.requestFocus();
             }
         };
-        timeoutHandler.postDelayed(timeoutRunnable, 6000);
+        timeoutHandler.postDelayed(timeoutRunnable, LOGIN_TIMEOUT_MS);
 
-        // 1. Try Firebase Authentication first
+        // Firebase Authentication is the ONLY way to sign in
         FirebaseAuth.getInstance().signInWithEmailAndPassword(email, password)
                 .addOnSuccessListener(authResult -> {
-                    String uid = authResult.getUser() != null ? authResult.getUser().getUid() : "";
+                    FirebaseUser firebaseUser = authResult.getUser();
+
+                    // Request already timed out or screen closed: do not keep a half-finished session
+                    if (isHandled[0] || isFinishing()) {
+                        FirebaseAuth.getInstance().signOut();
+                        return;
+                    }
+
+                    if (firebaseUser == null) {
+                        isHandled[0] = true;
+                        timeoutHandler.removeCallbacks(timeoutRunnable);
+                        resetLoginButton();
+                        tilEmail.setError("Sign in error: no user returned by Firebase");
+                        tilEmail.requestFocus();
+                        return;
+                    }
+
+                    String uid = firebaseUser.getUid();
 
                     // Query role from Firestore
                     FirebaseFirestore.getInstance().collection("users").document(uid).get()
                             .addOnSuccessListener(documentSnapshot -> {
-                                if (isHandled[0] || isFinishing()) return;
+                                if (isHandled[0] || isFinishing()) {
+                                    FirebaseAuth.getInstance().signOut();
+                                    return;
+                                }
                                 isHandled[0] = true;
                                 timeoutHandler.removeCallbacks(timeoutRunnable);
 
+                                // Role comes ONLY from Firestore. Missing role = normal user (least privilege)
                                 String role = documentSnapshot.exists() && documentSnapshot.getString("role") != null
                                         ? documentSnapshot.getString("role")
                                         : "user";
                                 String fullName = documentSnapshot.exists() && documentSnapshot.getString("fullName") != null
                                         ? documentSnapshot.getString("fullName")
-                                        : userManager.getUserFullName(email);
+                                        : (firebaseUser.getDisplayName() != null && !firebaseUser.getDisplayName().isEmpty()
+                                           ? firebaseUser.getDisplayName()
+                                           : email);
 
                                 routeUserByRole(role, fullName);
                             })
                             .addOnFailureListener(e -> {
-                                if (isHandled[0] || isFinishing()) return;
+                                if (isHandled[0] || isFinishing()) {
+                                    FirebaseAuth.getInstance().signOut();
+                                    return;
+                                }
                                 isHandled[0] = true;
                                 timeoutHandler.removeCallbacks(timeoutRunnable);
 
-                                // Firestore read failed, fallback to local role mapping
-                                String role = userManager.getUserRole(email);
-                                String fullName = userManager.getUserFullName(email);
-                                routeUserByRole(role, fullName);
+                                // Firestore read failed: do NOT guess the role, do NOT enter the app
+                                Log.e(TAG, "Failed to read user profile from Firestore", e);
+                                FirebaseAuth.getInstance().signOut();
+                                resetLoginButton();
+                                tilEmail.setError("Could not load your profile: "
+                                        + (e.getMessage() != null ? e.getMessage() : "unknown error"));
+                                tilEmail.requestFocus();
                             });
                 })
                 .addOnFailureListener(e -> {
@@ -169,37 +209,35 @@ public class LoginActivity extends AppCompatActivity {
                     isHandled[0] = true;
                     timeoutHandler.removeCallbacks(timeoutRunnable);
 
-                    // 2. Fallback to Local Auth (for pre-seeded demo accounts or offline test)
-                    if (userManager.isEmailRegistered(email)) {
-                        if (userManager.checkPassword(email, password)) {
-                            String role = userManager.getUserRole(email);
-                            String fullName = userManager.getUserFullName(email);
-                            routeUserByRole(role, fullName);
-                            return;
-                        } else {
-                            btnLoginSubmit.setEnabled(true);
-                            btnLoginSubmit.setText(R.string.btn_login);
-                            tilPassword.setError("Incorrect password. Please try again.");
-                            tilPassword.requestFocus();
-                            return;
-                        }
-                    }
-
-                    btnLoginSubmit.setEnabled(true);
-                    btnLoginSubmit.setText(R.string.btn_login);
-
-                    String msg = e.getMessage() != null ? e.getMessage() : "Authentication failed";
-                    if (msg.contains("no user record") || msg.contains("user-not-found") || msg.contains("INVALID_LOGIN_CREDENTIALS")) {
-                        tilEmail.setError("Account not found or invalid credentials. Please register first.");
-                        tilEmail.requestFocus();
-                    } else if (msg.contains("password")) {
-                        tilPassword.setError("Incorrect password. Please try again.");
-                        tilPassword.requestFocus();
-                    } else {
-                        tilEmail.setError("Sign in error: " + msg);
-                        tilEmail.requestFocus();
-                    }
+                    // Show the real Firebase error (also printed in Logcat with tag LoginActivity)
+                    Log.e(TAG, "Firebase sign in failed", e);
+                    resetLoginButton();
+                    showFirebaseError(e);
                 });
+    }
+
+    private void resetLoginButton() {
+        btnLoginSubmit.setEnabled(true);
+        btnLoginSubmit.setText(R.string.btn_login);
+    }
+
+    private void showFirebaseError(Exception e) {
+        String msg = e.getMessage() != null ? e.getMessage() : "Authentication failed";
+
+        if (e instanceof FirebaseNetworkException) {
+            tilEmail.setError("Network error. Please check your internet connection and try again.");
+            tilEmail.requestFocus();
+        } else if (e instanceof FirebaseAuthInvalidUserException) {
+            tilEmail.setError("Account not found or disabled. Please register first.");
+            tilEmail.requestFocus();
+        } else if (e instanceof FirebaseAuthInvalidCredentialsException) {
+            // Newer Firebase versions return this for both wrong email and wrong password
+            tilPassword.setError("Incorrect email or password. Please try again.");
+            tilPassword.requestFocus();
+        } else {
+            tilEmail.setError("Sign in error: " + msg);
+            tilEmail.requestFocus();
+        }
     }
 
     private void routeUserByRole(String role, String fullName) {
