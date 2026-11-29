@@ -112,14 +112,25 @@ public class AdminOrderListActivity extends AppCompatActivity {
             orderListener.remove();
         }
 
+        // Show loading state
+        tvEmptyAdmin.setVisibility(android.view.View.VISIBLE);
+        tvEmptyAdmin.setText("Loading orders...");
+        rvAdminOrders.setVisibility(android.view.View.GONE);
+
         orderListener = db.collection("orders")
                 .addSnapshotListener((snapshot, error) -> {
 
                     if (error != null) {
                         orders.clear();
                         adapter.notifyDataSetChanged();
-                        updateEmptyState();
-                        tvEmptyAdmin.setText("Failed to load orders.");
+                        // Show specific Firestore error — most likely a Security Rules issue
+                        tvEmptyAdmin.setVisibility(android.view.View.VISIBLE);
+                        rvAdminOrders.setVisibility(android.view.View.GONE);
+                        if (error.getMessage() != null && error.getMessage().contains("PERMISSION_DENIED")) {
+                            tvEmptyAdmin.setText("Permission denied. Ask admin to set Firestore rules to allow read.");
+                        } else {
+                            tvEmptyAdmin.setText("Failed to load orders: " + error.getMessage());
+                        }
                         return;
                     }
 

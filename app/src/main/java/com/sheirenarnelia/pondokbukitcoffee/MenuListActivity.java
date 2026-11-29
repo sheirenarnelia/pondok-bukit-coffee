@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.chip.ChipGroup;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -34,6 +35,9 @@ public class MenuListActivity extends AppCompatActivity {
     private TextView tvItemCount;
     private ProgressBar progressBar;
     private View btnCart;
+
+    // Customer Logout (Tugas Orang 1)
+    private View btnCustomerLogout;
 
     // Order History (Tugas Orang 3)
     private View btnOrderHistory;
@@ -69,6 +73,18 @@ public class MenuListActivity extends AppCompatActivity {
         tvItemCount = findViewById(R.id.tvItemCount);
         progressBar = findViewById(R.id.progressBar);
         btnCart = findViewById(R.id.btnCart);
+
+        // Customer Logout Action
+        btnCustomerLogout = findViewById(R.id.btnCustomerLogout);
+        btnCustomerLogout.setOnClickListener(v -> {
+            FirebaseAuth.getInstance().signOut();
+            CartManager.getInstance().clearCart();
+            Toast.makeText(this, "Signed out successfully", Toast.LENGTH_SHORT).show();
+            Intent intent = new Intent(MenuListActivity.this, LoginActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+        });
 
         // Order History Navigation (Tugas Orang 3)
         btnOrderHistory = findViewById(R.id.btnOrderHistory);
