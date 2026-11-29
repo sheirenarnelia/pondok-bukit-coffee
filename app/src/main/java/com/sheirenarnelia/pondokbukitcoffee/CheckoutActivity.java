@@ -20,9 +20,17 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class CheckoutActivity extends AppCompatActivity {
 
@@ -140,18 +148,57 @@ public class CheckoutActivity extends AppCompatActivity {
         }
 
         boolean isDineIn = rbDineIn.isChecked();
-        String orderType = isDineIn ? "Dine-in" : "Takeaway / Pickup";
+        String orderType = isDineIn ? "Dine-in" : "Pickup";
+        String orderTypeDisplay = isDineIn ? "Dine-in" : "Takeaway / Pickup";
         String selectedPayment = spPaymentMethod.getSelectedItem().toString();
-        int totalAmount = CartManager.getInstance().getTotalPrice();
+        CartManager cm = CartManager.getInstance();
+        int totalAmount = cm.getTotalPrice();
+
+        String notes = etOrderNotes.getText() != null ? etOrderNotes.getText().toString().trim() : "";
+        String fullNote = notes;
+        if (!isDineIn && cbCutlery.isChecked()) {
+            fullNote = notes.isEmpty() ? "Need disposable cutlery & paper carry bag"
+                    : notes + " (Need disposable cutlery & paper carry bag)";
+        }
+
+        // Save order to Cloud Firestore using Order.java schema (for AdminOrderList & OrderHistory)
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        String userId = currentUser != null ? currentUser.getUid() : "guest_user";
+
+        Map<String, Object> orderData = new HashMap<>();
+        orderData.put("userId", userId);
+        orderData.put("userName", customerName);
+        orderData.put("orderType", orderType);
+        orderData.put("pickupName", customerName);
+        orderData.put("paymentMethod", selectedPayment);
+        orderData.put("note", fullNote);
+        orderData.put("status", Order.STATUS_DIPROSES);
+        orderData.put("total", (double) totalAmount);
+        orderData.put("createdAt", new Date());
+
+        List<Map<String, Object>> itemsList = new ArrayList<>();
+        for (CartItem item : cm.getCartItems()) {
+            Map<String, Object> itemMap = new HashMap<>();
+            itemMap.put("name", item.getName());
+            itemMap.put("quantity", item.getQuantity());
+            itemMap.put("size", item.getSize());
+            itemMap.put("price", (double) item.getUnitPrice());
+            itemMap.put("toppings", item.getToppings());
+            itemMap.put("notes", item.getNotes());
+            itemsList.add(itemMap);
+        }
+        orderData.put("items", itemsList);
+
+        // Fire-and-forget Firestore write (non-blocking)
+        FirebaseFirestore.getInstance().collection("orders").add(orderData);
 
         StringBuilder details = new StringBuilder();
         details.append("Thank you for your order!\n\n");
         details.append("• Name: ").append(customerName).append("\n");
-        details.append("• Order Type: ").append(orderType).append("\n");
+        details.append("• Order Type: ").append(orderTypeDisplay).append("\n");
         if (!isDineIn) {
             details.append("• Cutlery & Bag: ").append(cbCutlery.isChecked() ? "Yes" : "No").append("\n");
         }
-        String notes = etOrderNotes.getText() != null ? etOrderNotes.getText().toString().trim() : "";
         if (!TextUtils.isEmpty(notes)) {
             details.append("• Notes: \"").append(notes).append("\"\n");
         }
@@ -163,11 +210,11 @@ public class CheckoutActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Order Placed Successfully")
                 .setMessage(details.toString())
-                .setPositiveButton("Back to Home", (dialog, which) -> {
+                .setPositiveButton("Back to Menu", (dialog, which) -> {
                     // Clear the cart
                     CartManager.getInstance().clearCart();
-                    // Go back to MainActivity
-                    Intent intent = new Intent(CheckoutActivity.this, MainActivity.class);
+                    // Go back to MenuListActivity
+                    Intent intent = new Intent(CheckoutActivity.this, MenuListActivity.class);
                     intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     startActivity(intent);
                     finish();
