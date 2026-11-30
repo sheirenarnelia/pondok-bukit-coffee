@@ -1,12 +1,10 @@
-
 package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.os.Bundle;
-import android.text.InputType;
+import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -16,6 +14,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
@@ -47,19 +48,16 @@ public class AdminMenuActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_admin_menu);
 
-        db = FirebaseFirestore.getInstance();
+        db = FirebaseFirestore.getInstance("default");
 
         rvAdminMenu = findViewById(R.id.rvAdminMenu);
         tvEmptyMenu = findViewById(R.id.tvEmptyMenu);
         btnAddMenu = findViewById(R.id.btnAddMenu);
 
-        MaterialButton btnBack =
-                findViewById(R.id.btnBackMenu);
-
+        MaterialButton btnBack = findViewById(R.id.btnBackMenu);
         btnBack.setOnClickListener(v -> finish());
 
-        rvAdminMenu.setLayoutManager(
-                new LinearLayoutManager(this));
+        rvAdminMenu.setLayoutManager(new LinearLayoutManager(this));
 
         adapter = new AdminMenuAdapter(menuList,
                 new AdminMenuAdapter.MenuActionListener() {
@@ -78,9 +76,7 @@ public class AdminMenuActivity extends AppCompatActivity {
         rvAdminMenu.setAdapter(adapter);
 
         btnAddMenu.setEnabled(false);
-
-        btnAddMenu.setOnClickListener(v ->
-                showMenuDialog(null));
+        btnAddMenu.setOnClickListener(v -> showMenuDialog(null));
     }
 
     @Override
@@ -92,8 +88,10 @@ public class AdminMenuActivity extends AppCompatActivity {
     // Check Firebase admin account
     private void verifyAdmin() {
 
-        FirebaseUser user =
-                FirebaseAuth.getInstance().getCurrentUser();
+        adminVerified = false;
+        btnAddMenu.setEnabled(false);
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 
         if (user == null) {
             // Allow fallback if navigated from AdminDashboardActivity after local admin login
@@ -117,7 +115,7 @@ public class AdminMenuActivity extends AppCompatActivity {
 
         db.collection("users")
                 .document(user.getUid())
-                .get()
+                .get(com.google.firebase.firestore.Source.SERVER)
                 .addOnSuccessListener(document -> {
 
                     if (isFinishing() ||
@@ -126,7 +124,17 @@ public class AdminMenuActivity extends AppCompatActivity {
                         return;
                     }
 
-                    if ("admin".equals(document.getString("role"))) {
+                    FirebaseUser currentUser =
+                            FirebaseAuth.getInstance().getCurrentUser();
+
+                    if (currentUser == null ||
+                            !currentUser.getUid().equals(user.getUid())) {
+                        tvEmptyMenu.setText("Please sign in as admin.");
+                        return;
+                    }
+
+                    if (document.exists() &&
+                            "admin".equals(document.getString("role"))) {
 
                         adminVerified = true;
                         btnAddMenu.setEnabled(true);
@@ -137,8 +145,7 @@ public class AdminMenuActivity extends AppCompatActivity {
                     }
                 })
                 .addOnFailureListener(e ->
-                        tvEmptyMenu.setText(
-                                "Unable to verify admin access."));
+                        tvEmptyMenu.setText("Unable to verify admin access."));
     }
 
     // Read menu data from Firebase
@@ -166,8 +173,7 @@ public class AdminMenuActivity extends AppCompatActivity {
 
                     for (DocumentSnapshot document : snapshot) {
 
-                        MenuItem item =
-                                document.toObject(MenuItem.class);
+                        MenuItem item = document.toObject(MenuItem.class);
 
                         if (item != null) {
                             item.setId(document.getId());
@@ -178,167 +184,166 @@ public class AdminMenuActivity extends AppCompatActivity {
                     adapter.notifyDataSetChanged();
 
                     tvEmptyMenu.setText("No menu items yet.");
-
                     tvEmptyMenu.setVisibility(menuList.isEmpty()
                             ? View.VISIBLE : View.GONE);
                 });
     }
 
-    // Add and Edit Menu
+    // Add and Edit Menu (styled dialog)
     private void showMenuDialog(MenuItem item) {
 
         if (!adminVerified) return;
 
         boolean isEdit = item != null;
 
-        ScrollView scrollView = new ScrollView(this);
+        View view = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_add_menu, null);
 
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
+        TextView tvTitle = view.findViewById(R.id.tvDialogTitle);
+        TextView tvSubtitle = view.findViewById(R.id.tvDialogSubtitle);
 
-        int padding = (int) (24 *
-                getResources().getDisplayMetrics().density);
+        TextInputLayout tilName = view.findViewById(R.id.tilMenuName);
+        TextInputLayout tilCategory = view.findViewById(R.id.tilMenuCategory);
+        TextInputLayout tilPrice = view.findViewById(R.id.tilMenuPrice);
 
-        form.setPadding(padding, padding, padding, padding);
+        TextInputEditText etName = view.findViewById(R.id.etMenuName);
+        AutoCompleteTextView actvCategory = view.findViewById(R.id.actvMenuCategory);
+        TextInputEditText etPrice = view.findViewById(R.id.etMenuPrice);
+        TextInputEditText etDescription = view.findViewById(R.id.etMenuDescription);
+        TextInputEditText etImageUrl = view.findViewById(R.id.etMenuImage);
 
-        EditText etName = new EditText(this);
-        etName.setHint("Menu name");
+        MaterialButton btnCancel = view.findViewById(R.id.btnCancelMenu);
+        MaterialButton btnSave = view.findViewById(R.id.btnSaveMenu);
 
-        EditText etCategory = new EditText(this);
-        etCategory.setHint("Category");
+        // Category dropdown (same categories as the seeded menu)
+        String[] categories = {
+                "Coffee",
+                "Non-Coffee",
+                "Main Course",
+                "Snacks"
+        };
 
-        EditText etPrice = new EditText(this);
-        etPrice.setHint("Price (Rp)");
-        etPrice.setInputType(InputType.TYPE_CLASS_NUMBER);
+        actvCategory.setAdapter(new ArrayAdapter<>(
+                this, android.R.layout.simple_dropdown_item_1line, categories));
 
-        EditText etDescription = new EditText(this);
-        etDescription.setHint("Description");
+        tvTitle.setText(isEdit ? "Edit Menu" : "Add New Menu");
 
-        EditText etImageUrl = new EditText(this);
-        etImageUrl.setHint("Image URL");
+        tvSubtitle.setText(isEdit
+                ? "Update the details of this item"
+                : "Fill in the details of the new item");
 
-        etImageUrl.setInputType(
-                InputType.TYPE_CLASS_TEXT |
-                        InputType.TYPE_TEXT_VARIATION_URI);
-
-        form.addView(etName);
-        form.addView(etCategory);
-        form.addView(etPrice);
-        form.addView(etDescription);
-        form.addView(etImageUrl);
-
-        scrollView.addView(form);
+        btnSave.setText(isEdit ? "Save Changes" : "Save Menu");
 
         if (isEdit) {
             etName.setText(item.getName());
-            etCategory.setText(item.getCategory());
+
+            // "false" keeps the dropdown from filtering by the current value
+            actvCategory.setText(item.getCategory(), false);
+
             etPrice.setText(String.valueOf(item.getPrice()));
             etDescription.setText(item.getDescription());
             etImageUrl.setText(item.getImageUrl());
         }
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(isEdit ? "Edit Menu" : "Add New Menu")
-                .setView(scrollView)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", null)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setView(view)
                 .create();
 
-        dialog.setOnShowListener(d -> {
+        // Let the rounded corners of the background show
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(
+                    android.R.color.transparent);
+        }
 
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                    .setOnClickListener(v -> {
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
 
-                        if (!adminVerified) {
-                            dialog.dismiss();
-                            return;
-                        }
+        btnSave.setOnClickListener(v -> {
 
-                        String name =
-                                etName.getText().toString().trim();
+            if (!adminVerified) {
+                dialog.dismiss();
+                return;
+            }
 
-                        String category =
-                                etCategory.getText().toString().trim();
+            tilName.setError(null);
+            tilCategory.setError(null);
+            tilPrice.setError(null);
 
-                        String priceText =
-                                etPrice.getText().toString().trim();
+            String name = etName.getText() != null
+                    ? etName.getText().toString().trim() : "";
 
-                        String description =
-                                etDescription.getText().toString().trim();
+            String category = actvCategory.getText().toString().trim();
 
-                        String imageUrl =
-                                etImageUrl.getText().toString().trim();
+            String priceText = etPrice.getText() != null
+                    ? etPrice.getText().toString().trim() : "";
 
-                        if (name.isEmpty()) {
-                            etName.setError("Enter menu name");
-                            return;
-                        }
+            String description = etDescription.getText() != null
+                    ? etDescription.getText().toString().trim() : "";
 
-                        if (category.isEmpty()) {
-                            etCategory.setError("Enter category");
-                            return;
-                        }
+            String imageUrl = etImageUrl.getText() != null
+                    ? etImageUrl.getText().toString().trim() : "";
 
-                        long price;
+            if (name.isEmpty()) {
+                tilName.setError("Enter menu name");
+                return;
+            }
 
-                        try {
-                            price = Long.parseLong(priceText);
+            if (category.isEmpty()) {
+                tilCategory.setError("Choose a category");
+                return;
+            }
 
-                            if (price <= 0) {
-                                etPrice.setError("Enter a valid price");
-                                return;
-                            }
+            long price;
 
-                        } catch (NumberFormatException e) {
-                            etPrice.setError("Enter a valid price");
-                            return;
-                        }
+            try {
+                price = Long.parseLong(priceText);
 
-                        DocumentReference reference;
+                if (price <= 0) {
+                    tilPrice.setError("Enter a valid price");
+                    return;
+                }
 
-                        if (isEdit) {
-                            reference = db.collection("menus")
-                                    .document(item.getId());
-                        } else {
-                            reference = db.collection("menus")
-                                    .document();
-                        }
+            } catch (NumberFormatException e) {
+                tilPrice.setError("Enter a valid price");
+                return;
+            }
 
-                        Map<String, Object> data = new HashMap<>();
+            DocumentReference reference;
 
-                        data.put("id", reference.getId());
-                        data.put("name", name);
-                        data.put("category", category);
-                        data.put("price", price);
-                        data.put("description", description);
-                        data.put("imageUrl", imageUrl);
+            if (isEdit) {
+                reference = db.collection("menus").document(item.getId());
+            } else {
+                reference = db.collection("menus").document();
+            }
 
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                                .setEnabled(false);
+            Map<String, Object> data = new HashMap<>();
 
-                        com.google.android.gms.tasks.Task<Void> task =
-                                isEdit ? reference.update(data)
-                                        : reference.set(data);
+            data.put("id", reference.getId());
+            data.put("name", name);
+            data.put("category", category);
+            data.put("price", price);
+            data.put("description", description);
+            data.put("imageUrl", imageUrl);
 
-                        task.addOnSuccessListener(unused -> {
+            btnSave.setEnabled(false);
 
-                                    Toast.makeText(this,
-                                            isEdit ? "Menu updated"
-                                                    : "Menu added",
-                                            Toast.LENGTH_SHORT).show();
+            com.google.android.gms.tasks.Task<Void> task =
+                    isEdit ? reference.update(data) : reference.set(data);
 
-                                    dialog.dismiss();
-                                })
-                                .addOnFailureListener(e -> {
+            task.addOnSuccessListener(unused -> {
 
-                                    dialog.getButton(
-                                                    AlertDialog.BUTTON_POSITIVE)
-                                            .setEnabled(true);
+                        Toast.makeText(this,
+                                isEdit ? "Menu updated" : "Menu added",
+                                Toast.LENGTH_SHORT).show();
 
-                                    Toast.makeText(this,
-                                            "Save failed: " + e.getMessage(),
-                                            Toast.LENGTH_LONG).show();
-                                });
+                        dialog.dismiss();
+                    })
+                    .addOnFailureListener(e -> {
+
+                        btnSave.setEnabled(true);
+
+                        Toast.makeText(this,
+                                "Save failed: " + e.getMessage(),
+                                Toast.LENGTH_LONG).show();
                     });
         });
 
@@ -350,7 +355,7 @@ public class AdminMenuActivity extends AppCompatActivity {
 
         if (!adminVerified) return;
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Delete Menu")
                 .setMessage("Delete " + item.getName() + "?")
                 .setNegativeButton("Cancel", null)

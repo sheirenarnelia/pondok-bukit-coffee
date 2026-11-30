@@ -24,6 +24,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:gravity="center"
             android:text="Admin Dashboard"
             android:textColor="@color/brand_espresso"
             android:textSize="26sp"
@@ -33,6 +34,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:gravity="center"
             android:text="Welcome, Store Manager"
             android:textColor="@color/brand_roast"
             android:textSize="15sp"/>
