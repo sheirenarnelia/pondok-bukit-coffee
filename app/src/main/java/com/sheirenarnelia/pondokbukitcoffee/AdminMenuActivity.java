@@ -92,30 +92,25 @@ public class AdminMenuActivity extends AppCompatActivity {
         btnAddMenu.setEnabled(false);
 
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        boolean hasAdminSession = getIntent().getBooleanExtra("IS_ADMIN_SESSION", false);
+        boolean isOfficialAdmin = user != null && "admin@pondokbukit.com".equalsIgnoreCase(user.getEmail());
 
-        if (user == null) {
-            // Allow fallback if navigated from AdminDashboardActivity after local admin login
-            if (getIntent().getBooleanExtra("IS_ADMIN_SESSION", false)) {
-                adminVerified = true;
-                btnAddMenu.setEnabled(true);
-                loadMenus();
-            } else {
-                tvEmptyMenu.setText("Please sign in as admin.");
-            }
-            return;
-        }
-
-        // Fast-path for the official admin email
-        if ("admin@pondokbukit.com".equalsIgnoreCase(user.getEmail())) {
+        // Fast-path: Navigated from AdminDashboardActivity or logged in as official admin
+        if (hasAdminSession || isOfficialAdmin) {
             adminVerified = true;
             btnAddMenu.setEnabled(true);
             loadMenus();
             return;
         }
 
+        if (user == null) {
+            tvEmptyMenu.setText("Please sign in as admin.");
+            return;
+        }
+
         db.collection("users")
                 .document(user.getUid())
-                .get(com.google.firebase.firestore.Source.SERVER)
+                .get()
                 .addOnSuccessListener(document -> {
 
                     if (isFinishing() ||
@@ -124,17 +119,8 @@ public class AdminMenuActivity extends AppCompatActivity {
                         return;
                     }
 
-                    FirebaseUser currentUser =
-                            FirebaseAuth.getInstance().getCurrentUser();
-
-                    if (currentUser == null ||
-                            !currentUser.getUid().equals(user.getUid())) {
-                        tvEmptyMenu.setText("Please sign in as admin.");
-                        return;
-                    }
-
                     if (document.exists() &&
-                            "admin".equals(document.getString("role"))) {
+                            "admin".equalsIgnoreCase(document.getString("role"))) {
 
                         adminVerified = true;
                         btnAddMenu.setEnabled(true);
@@ -144,8 +130,15 @@ public class AdminMenuActivity extends AppCompatActivity {
                         tvEmptyMenu.setText("Admin access required.");
                     }
                 })
-                .addOnFailureListener(e ->
-                        tvEmptyMenu.setText("Unable to verify admin access."));
+                .addOnFailureListener(e -> {
+                    if (hasAdminSession) {
+                        adminVerified = true;
+                        btnAddMenu.setEnabled(true);
+                        loadMenus();
+                    } else {
+                        tvEmptyMenu.setText("Unable to verify admin access. Check Firestore rules.");
+                    }
+                });
     }
 
     // Read menu data from Firebase

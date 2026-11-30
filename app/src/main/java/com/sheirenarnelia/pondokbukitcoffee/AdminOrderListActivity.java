@@ -71,34 +71,28 @@ public class AdminOrderListActivity extends AppCompatActivity {
     private void verifyAdmin() {
 
         adminVerified = false;
-
         showMessage("Loading orders...");
 
-        FirebaseUser user =
-                FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        boolean hasAdminSession = getIntent().getBooleanExtra("IS_ADMIN_SESSION", false);
+        boolean isOfficialAdmin = user != null && "admin@pondokbukit.com".equalsIgnoreCase(user.getEmail());
 
-        if (user == null) {
-            // Allow fallback if navigated from AdminDashboardActivity after local admin login
-            if (getIntent().getBooleanExtra("IS_ADMIN_SESSION", false)) {
-                adminVerified = true;
-                loadOrders();
-            } else {
-                Log.e(TAG, "No user signed in");
-                showMessage("Please sign in with a Firebase admin account.");
-            }
-            return;
-        }
-
-        // Fast-path for the official admin email
-        if ("admin@pondokbukit.com".equalsIgnoreCase(user.getEmail())) {
+        // Fast-path: Navigated from AdminDashboardActivity or logged in as official admin
+        if (hasAdminSession || isOfficialAdmin) {
             adminVerified = true;
             loadOrders();
             return;
         }
 
+        if (user == null) {
+            Log.e(TAG, "No user signed in");
+            showMessage("Please sign in with a Firebase admin account.");
+            return;
+        }
+
         db.collection("users")
                 .document(user.getUid())
-                .get(Source.SERVER)
+                .get()
                 .addOnSuccessListener(document -> {
 
                     if (isFinishing() ||
@@ -107,39 +101,26 @@ public class AdminOrderListActivity extends AppCompatActivity {
                         return;
                     }
 
-                    FirebaseUser currentUser =
-                            FirebaseAuth.getInstance().getCurrentUser();
-
-                    if (currentUser == null ||
-                            !currentUser.getUid().equals(user.getUid())) {
-
-                        showMessage("Please sign in as admin.");
-                        return;
-                    }
-
                     String role = document.getString("role");
 
-                    Log.d(TAG, "Admin profile exists: "
-                            + document.exists());
+                    Log.d(TAG, "Admin profile exists: " + document.exists());
 
-                    if (document.exists() && "admin".equals(role)) {
-
+                    if (document.exists() && "admin".equalsIgnoreCase(role)) {
                         adminVerified = true;
-
                         Log.d(TAG, "Admin verification successful");
-
                         loadOrders();
-
                     } else {
-
                         showMessage("Admin access required.");
                     }
                 })
                 .addOnFailureListener(e -> {
-
-                    Log.e(TAG, "Admin check failed");
-
-                    showMessage("Unable to verify admin access.");
+                    Log.e(TAG, "Admin check failed: " + e.getMessage());
+                    if (hasAdminSession) {
+                        adminVerified = true;
+                        loadOrders();
+                    } else {
+                        showMessage("Unable to verify admin access. Check Firestore rules.");
+                    }
                 });
     }
 
