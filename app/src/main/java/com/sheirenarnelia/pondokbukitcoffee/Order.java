@@ -2,6 +2,8 @@ package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.graphics.Color;
 
+import com.google.firebase.firestore.IgnoreExtraProperties;
+
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -15,6 +17,7 @@ import java.util.Map;
  * Planned Firestore collection: "orders".
  * Status values stored in Firestore: Diproses -> Siap -> Selesai.
  */
+@IgnoreExtraProperties
 public class Order {
 
     public static final String STATUS_DIPROSES = "Diproses";
@@ -31,6 +34,8 @@ public class Order {
     private String note;
     private String status;
     private double total;
+    private double subtotal;
+    private double tax;
     private Date createdAt;
     private List<Map<String, Object>> items; // each: name, quantity, size, price, toppings, notes
 
@@ -74,6 +79,10 @@ public class Order {
     public void setStatus(String status) { this.status = status; }
     public double getTotal() { return total; }
     public void setTotal(double total) { this.total = total; }
+    public double getSubtotal() { return subtotal; }
+    public void setSubtotal(double subtotal) { this.subtotal = subtotal; }
+    public double getTax() { return tax; }
+    public void setTax(double tax) { this.tax = tax; }
     public Date getCreatedAt() { return createdAt; }
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
     public List<Map<String, Object>> getItems() { return items; }

@@ -162,6 +162,14 @@ public class AdminMenuActivity extends AppCompatActivity {
 
                     if (snapshot == null) return;
 
+                    if (snapshot.isEmpty()) {
+                        // Automatically seed default 21 menu items so admin can view, edit and delete them
+                        FirebaseSeeder.seedMenuDataIfEmpty(db, null);
+                        tvEmptyMenu.setVisibility(View.VISIBLE);
+                        tvEmptyMenu.setText("Seeding menu catalog to Firebase...");
+                        return;
+                    }
+
                     menuList.clear();
 
                     for (DocumentSnapshot document : snapshot) {

@@ -1,7 +1,10 @@
 package com.sheirenarnelia.pondokbukitcoffee;
 
+import com.google.firebase.firestore.IgnoreExtraProperties;
+
 import java.io.Serializable;
 
+@IgnoreExtraProperties
 public class MenuItem implements Serializable {
     private String id;
     private String name;

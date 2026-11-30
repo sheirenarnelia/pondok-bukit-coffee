@@ -215,8 +215,14 @@ public class CheckoutActivity extends AppCompatActivity {
         }
         orderData.put("items", itemsList);
 
-        // Fire-and-forget Firestore write (non-blocking)
-        FirebaseFirestore.getInstance().collection("orders").add(orderData);
+        // Save order to Cloud Firestore (non-blocking)
+        FirebaseFirestore.getInstance().collection("orders").add(orderData)
+                .addOnSuccessListener(docRef -> {
+                    android.util.Log.d("Checkout", "Order saved successfully with ID: " + docRef.getId());
+                })
+                .addOnFailureListener(e -> {
+                    android.util.Log.e("Checkout", "Failed to save order to Firestore: " + e.getMessage());
+                });
 
         StringBuilder details = new StringBuilder();
         details.append("Thank you for your order!\n\n");
