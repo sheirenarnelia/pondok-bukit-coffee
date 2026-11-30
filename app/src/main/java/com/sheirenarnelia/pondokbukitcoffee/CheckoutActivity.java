@@ -224,34 +224,46 @@ public class CheckoutActivity extends AppCompatActivity {
                     android.util.Log.e("Checkout", "Failed to save order to Firestore: " + e.getMessage());
                 });
 
-        StringBuilder details = new StringBuilder();
-        details.append("Thank you for your order!\n\n");
-        details.append("• Name: ").append(customerName).append("\n");
-        details.append("• Order Type: ").append(orderTypeDisplay).append("\n");
-        if (!isDineIn) {
-            details.append("• Cutlery & Bag: ").append(cbCutlery.isChecked() ? "Yes" : "No").append("\n");
-        }
-        if (!TextUtils.isEmpty(notes)) {
-            details.append("• Notes: \"").append(notes).append("\"\n");
-        }
-        details.append("• Payment: ").append(selectedPayment).append("\n");
-        details.append("• Total Amount: ").append(currencyFormatter.format(totalAmount)).append("\n\n");
-        details.append("Your order has been sent to the barista and will be ready shortly.");
+        // Inflate elegant custom order success dialog
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_order_success, null);
+        TextView tvSuccessCustomer = dialogView.findViewById(R.id.tvSuccessCustomer);
+        TextView tvSuccessType = dialogView.findViewById(R.id.tvSuccessType);
+        TextView tvSuccessPayment = dialogView.findViewById(R.id.tvSuccessPayment);
+        TextView tvSuccessTotal = dialogView.findViewById(R.id.tvSuccessTotal);
+        MaterialButton btnSuccessBackMenu = dialogView.findViewById(R.id.btnSuccessBackMenu);
+        MaterialButton btnSuccessViewHistory = dialogView.findViewById(R.id.btnSuccessViewHistory);
 
-        // Show Success Confirmation Dialog
-        new AlertDialog.Builder(this)
-                .setTitle("Order Placed Successfully")
-                .setMessage(details.toString())
-                .setPositiveButton("Back to Menu", (dialog, which) -> {
-                    // Clear the cart
-                    CartManager.getInstance().clearCart();
-                    // Go back to MenuListActivity
-                    Intent intent = new Intent(CheckoutActivity.this, MenuListActivity.class);
-                    intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    startActivity(intent);
-                    finish();
-                })
+        tvSuccessCustomer.setText(customerName);
+        tvSuccessType.setText(orderTypeDisplay);
+        tvSuccessPayment.setText(selectedPayment);
+        tvSuccessTotal.setText(currencyFormatter.format(totalAmount));
+
+        AlertDialog successDialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
                 .setCancelable(false)
-                .show();
+                .create();
+
+        if (successDialog.getWindow() != null) {
+            successDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        btnSuccessBackMenu.setOnClickListener(v -> {
+            CartManager.getInstance().clearCart();
+            Intent intent = new Intent(CheckoutActivity.this, MenuListActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+            successDialog.dismiss();
+            finish();
+        });
+
+        btnSuccessViewHistory.setOnClickListener(v -> {
+            CartManager.getInstance().clearCart();
+            Intent intent = new Intent(CheckoutActivity.this, OrderHistoryActivity.class);
+            startActivity(intent);
+            successDialog.dismiss();
+            finish();
+        });
+
+        successDialog.show();
     }
 }
