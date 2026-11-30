@@ -90,8 +90,16 @@ public class OrderHistoryActivity extends AppCompatActivity {
                     orders.clear();
 
                     for (DocumentSnapshot document : snapshot) {
+                        Order order = null;
+                        try {
+                            order = document.toObject(Order.class);
+                        } catch (Exception ignored) {}
 
-                        Order order = document.toObject(Order.class);
+                        if (order == null) {
+                            try {
+                                order = parseOrderManually(document);
+                            } catch (Exception ignored) {}
+                        }
 
                         if (order != null) {
                             order.setId(document.getId());
@@ -137,5 +145,36 @@ public class OrderHistoryActivity extends AppCompatActivity {
         orders.clear();
         adapter.notifyDataSetChanged();
         updateEmptyState();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Order parseOrderManually(DocumentSnapshot doc) {
+        Order o = new Order();
+        o.setId(doc.getId());
+        o.setUserId(doc.getString("userId"));
+        o.setUserName(doc.getString("userName"));
+        o.setOrderType(doc.getString("orderType"));
+        o.setTableNumber(doc.getString("tableNumber"));
+        o.setPickupName(doc.getString("pickupName"));
+        o.setPaymentMethod(doc.getString("paymentMethod"));
+        o.setNote(doc.getString("note"));
+        o.setStatus(doc.getString("status") != null ? doc.getString("status") : Order.STATUS_DIPROSES);
+
+        Number totalNum = (Number) doc.get("total");
+        o.setTotal(totalNum != null ? totalNum.doubleValue() : 0.0);
+
+        Number subtotalNum = (Number) doc.get("subtotal");
+        o.setSubtotal(subtotalNum != null ? subtotalNum.doubleValue() : 0.0);
+
+        Number taxNum = (Number) doc.get("tax");
+        o.setTax(taxNum != null ? taxNum.doubleValue() : 0.0);
+
+        o.setCreatedAt(doc.getDate("createdAt"));
+
+        Object itemsObj = doc.get("items");
+        if (itemsObj instanceof List) {
+            o.setItems((List<java.util.Map<String, Object>>) itemsObj);
+        }
+        return o;
     }
 }

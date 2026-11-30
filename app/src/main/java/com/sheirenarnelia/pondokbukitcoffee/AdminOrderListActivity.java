@@ -168,20 +168,24 @@ public class AdminOrderListActivity extends AppCompatActivity {
                     orders.clear();
 
                     for (DocumentSnapshot document : snapshot) {
-
+                        Order order = null;
                         try {
-
-                            Order order = document.toObject(Order.class);
-
-                            if (order != null) {
-                                order.setId(document.getId());
-                                orders.add(order);
-                            }
-
+                            order = document.toObject(Order.class);
                         } catch (Exception e) {
+                            Log.w(TAG, "toObject failed for doc " + document.getId() + ", trying manual parse: " + e.getMessage());
+                        }
 
-                            // Avoid logging private customer information
-                            Log.e(TAG, "Could not convert order document.");
+                        if (order == null) {
+                            try {
+                                order = parseOrderManually(document);
+                            } catch (Exception e) {
+                                Log.e(TAG, "Manual parse failed for doc " + document.getId() + ": " + e.getMessage());
+                            }
+                        }
+
+                        if (order != null) {
+                            order.setId(document.getId());
+                            orders.add(order);
                         }
                     }
 
@@ -310,5 +314,36 @@ public class AdminOrderListActivity extends AppCompatActivity {
 
         orders.clear();
         adapter.notifyDataSetChanged();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Order parseOrderManually(DocumentSnapshot doc) {
+        Order o = new Order();
+        o.setId(doc.getId());
+        o.setUserId(doc.getString("userId"));
+        o.setUserName(doc.getString("userName"));
+        o.setOrderType(doc.getString("orderType"));
+        o.setTableNumber(doc.getString("tableNumber"));
+        o.setPickupName(doc.getString("pickupName"));
+        o.setPaymentMethod(doc.getString("paymentMethod"));
+        o.setNote(doc.getString("note"));
+        o.setStatus(doc.getString("status") != null ? doc.getString("status") : Order.STATUS_DIPROSES);
+
+        Number totalNum = (Number) doc.get("total");
+        o.setTotal(totalNum != null ? totalNum.doubleValue() : 0.0);
+
+        Number subtotalNum = (Number) doc.get("subtotal");
+        o.setSubtotal(subtotalNum != null ? subtotalNum.doubleValue() : 0.0);
+
+        Number taxNum = (Number) doc.get("tax");
+        o.setTax(taxNum != null ? taxNum.doubleValue() : 0.0);
+
+        o.setCreatedAt(doc.getDate("createdAt"));
+
+        Object itemsObj = doc.get("items");
+        if (itemsObj instanceof List) {
+            o.setItems((List<java.util.Map<String, Object>>) itemsObj);
+        }
+        return o;
     }
 }

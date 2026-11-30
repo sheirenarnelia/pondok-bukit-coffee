@@ -2,6 +2,7 @@ package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.graphics.Color;
 
+import com.google.firebase.firestore.Exclude;
 import com.google.firebase.firestore.IgnoreExtraProperties;
 
 import java.text.NumberFormat;
@@ -91,17 +92,20 @@ public class Order {
     // ---------- Helpers for display ----------
 
     /** "001" for sample data, first 6 characters (uppercase) for Firestore ids. */
+    @Exclude
     public String getShortId() {
         if (id == null) return "-";
         return id.length() <= 6 ? id : id.substring(0, 6).toUpperCase();
     }
 
+    @Exclude
     public String getFormattedDate() {
         if (createdAt == null) return "-";
         return new SimpleDateFormat("dd MMM yyyy, HH:mm", new Locale("id", "ID")).format(createdAt);
     }
 
     /** Example: "Dine-in • Table 05" or "Pickup • Budi". */
+    @Exclude
     public String getOrderInfo() {
         String type = orderType == null ? "-" : orderType;
         if ("Dine-in".equalsIgnoreCase(type) && tableNumber != null && !tableNumber.isEmpty()) {
@@ -114,6 +118,7 @@ public class Order {
     }
 
     /** Example: "Signature Latte × 2" plus a line for size and toppings. */
+    @Exclude
     public String getItemsSummary() {
         if (items == null || items.isEmpty()) return "-";
         StringBuilder sb = new StringBuilder();
@@ -149,6 +154,7 @@ public class Order {
     }
 
     /** English label shown in the UI. */
+    @Exclude
     public String getStatusLabel() {
         if (STATUS_SIAP.equals(status)) return "Ready";
         if (STATUS_SELESAI.equals(status)) return "Completed";
@@ -156,6 +162,7 @@ public class Order {
     }
 
     /** Next status value to save, or null when the order is already completed. */
+    @Exclude
     public String getNextStatus() {
         if (STATUS_DIPROSES.equals(status)) return STATUS_SIAP;
         if (STATUS_SIAP.equals(status)) return STATUS_SELESAI;
@@ -163,6 +170,7 @@ public class Order {
     }
 
     /** Admin button text, or null when there is no next step. */
+    @Exclude
     public String getNextActionLabel() {
         if (STATUS_DIPROSES.equals(status)) return "Mark as Ready";
         if (STATUS_SIAP.equals(status)) return "Complete Order";
