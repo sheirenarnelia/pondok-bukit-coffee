@@ -36,7 +36,7 @@ public class OrderHistoryActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_order_history);
 
-        db = FirebaseFirestore.getInstance("default");
+        db = FirebaseFirestore.getInstance();
 
         rvOrderHistory = findViewById(R.id.rvOrderHistory);
         tvEmptyHistory = findViewById(R.id.tvEmptyHistory);

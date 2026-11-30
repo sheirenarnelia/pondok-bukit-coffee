@@ -43,7 +43,7 @@ public class AdminOrderListActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_admin_order_list);
 
-        db = FirebaseFirestore.getInstance("default");
+        db = FirebaseFirestore.getInstance();
 
         rvAdminOrders = findViewById(R.id.rvAdminOrders);
         tvEmptyAdmin = findViewById(R.id.tvEmptyAdmin);

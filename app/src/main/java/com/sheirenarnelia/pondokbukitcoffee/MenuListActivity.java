@@ -99,12 +99,7 @@ public class MenuListActivity extends AppCompatActivity {
         }
 
         btnCart.setOnClickListener(v -> {
-            try {
-                Class<?> cartClass = Class.forName("com.sheirenarnelia.pondokbukitcoffee.CartActivity");
-                startActivity(new Intent(this, cartClass));
-            } catch (ClassNotFoundException e) {
-                Toast.makeText(this, "Cart page is being finalized by teammate!", Toast.LENGTH_SHORT).show();
-            }
+            startActivity(new Intent(MenuListActivity.this, CartActivity.class));
         });
     }
 
