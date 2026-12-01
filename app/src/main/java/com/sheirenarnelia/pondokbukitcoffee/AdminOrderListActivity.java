@@ -223,60 +223,68 @@ public class AdminOrderListActivity extends AppCompatActivity {
 
         if (!adminVerified) return;
 
-        FirebaseUser user =
-                FirebaseAuth.getInstance().getCurrentUser();
+        if (order == null || order.getId() == null || order.getId().isEmpty()) {
+            Log.e(TAG, "Cannot update status: Invalid order reference or ID is missing.");
+            Toast.makeText(this, "Invalid order reference.", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
-        if (user == null) return;
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        boolean hasAdminSession = getIntent().getBooleanExtra("IS_ADMIN_SESSION", false);
+
+        if (user == null && !hasAdminSession) {
+            Log.e(TAG, "Auth failure: Current user is null and no admin session flag during status update.");
+            Toast.makeText(this, "Please sign in as admin.", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         String next = order.getNextStatus();
-
-        if (next == null) return;
+        if (next == null) {
+            Toast.makeText(this, "Order is already completed.", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         new AlertDialog.Builder(this)
                 .setTitle("Update order status")
                 .setMessage("Order #" + order.getShortId()
                         + ": " + order.getStatusLabel()
                         + " \u2192 " + labelOf(next) + "?")
-
                 .setNegativeButton("Cancel", null)
-
                 .setPositiveButton("Yes", (dialog, which) -> {
 
-                    // Check admin access again before updating
-                    FirebaseUser currentUser =
-                            FirebaseAuth.getInstance().getCurrentUser();
-
-                    if (!adminVerified ||
-                            currentUser == null ||
-                            !currentUser.getUid().equals(user.getUid())) {
-
+                    FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+                    if (!adminVerified || (currentUser == null && !hasAdminSession)) {
+                        Log.e(TAG, "Authorization failure during update execution: adminVerified=" + adminVerified + ", user=" + currentUser);
                         Toast.makeText(
                                 this,
                                 "Admin access required.",
                                 Toast.LENGTH_SHORT
                         ).show();
-
                         return;
                     }
+
+                    Log.d(TAG, "Updating order " + order.getId() + " status from " + order.getStatus() + " to " + next);
 
                     db.collection("orders")
                             .document(order.getId())
                             .update("status", next)
-                            .addOnSuccessListener(unused ->
-
-                                    Toast.makeText(
-                                            this,
-                                            "Status updated to " + labelOf(next),
-                                            Toast.LENGTH_SHORT
-                                    ).show())
-
-                            .addOnFailureListener(e ->
-
-                                    Toast.makeText(
-                                            this,
-                                            "Update failed: " + e.getMessage(),
-                                            Toast.LENGTH_LONG
-                                    ).show());
+                            .addOnSuccessListener(unused -> {
+                                Log.d(TAG, "Order " + order.getId() + " status successfully updated to " + next);
+                                Toast.makeText(
+                                        this,
+                                        "Status updated to " + labelOf(next),
+                                        Toast.LENGTH_SHORT
+                                ).show();
+                            })
+                            .addOnFailureListener(e -> {
+                                Log.e(TAG, "Failed to update order status for ID " + order.getId() + ": " + e.getMessage(), e);
+                                String errorMsg = e.getMessage() != null ? e.getMessage() : "Unknown error";
+                                if (errorMsg.contains("PERMISSION_DENIED")) {
+                                    Toast.makeText(this, "Update failed: Permission denied. Check Firestore rules.", Toast.LENGTH_LONG).show();
+                                } else {
+                                    Toast.makeText(this, "Update failed: " + errorMsg, Toast.LENGTH_LONG).show();
+                                }
+                            });
                 })
                 .show();
     }

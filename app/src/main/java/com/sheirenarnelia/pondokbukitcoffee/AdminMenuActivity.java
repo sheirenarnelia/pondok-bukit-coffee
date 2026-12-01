@@ -1,7 +1,9 @@
 package com.sheirenarnelia.pondokbukitcoffee;
 
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -28,14 +30,22 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
 
 public class AdminMenuActivity extends AppCompatActivity {
 
@@ -122,7 +132,6 @@ public class AdminMenuActivity extends AppCompatActivity {
         boolean hasAdminSession = getIntent().getBooleanExtra("IS_ADMIN_SESSION", false);
         boolean isOfficialAdmin = user != null && "admin@pondokbukit.com".equalsIgnoreCase(user.getEmail());
 
-        // Fast-path: Navigated from AdminDashboardActivity or logged in as official admin
         if (hasAdminSession || isOfficialAdmin) {
             adminVerified = true;
             btnAddMenu.setEnabled(true);
@@ -190,7 +199,6 @@ public class AdminMenuActivity extends AppCompatActivity {
                     if (snapshot == null) return;
 
                     if (snapshot.isEmpty()) {
-                        // Automatically seed default 21 menu items so admin can view, edit and delete them
                         FirebaseSeeder.seedMenuDataIfEmpty(db, null);
                         tvEmptyMenu.setVisibility(View.VISIBLE);
                         tvEmptyMenu.setText("Seeding menu catalog to Firebase...");
@@ -271,10 +279,7 @@ public class AdminMenuActivity extends AppCompatActivity {
 
         if (isEdit) {
             etName.setText(item.getName());
-
-            // "false" keeps the dropdown from filtering by the current value
             actvCategory.setText(item.getCategory(), false);
-
             etPrice.setText(String.valueOf(item.getPrice()));
             etDescription.setText(item.getDescription());
 
@@ -297,7 +302,6 @@ public class AdminMenuActivity extends AppCompatActivity {
                 .setView(view)
                 .create();
 
-        // Let the rounded corners of the background show
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(
                     android.R.color.transparent);
@@ -356,34 +360,123 @@ public class AdminMenuActivity extends AppCompatActivity {
                 return;
             }
 
+            // Validate image format and file size if selected
+            if (selectedImageUri != null) {
+                String mimeType = getContentResolver().getType(selectedImageUri);
+                if (mimeType == null || (!mimeType.equals("image/jpeg") && !mimeType.equals("image/png") && !mimeType.equals("image/jpg") && !mimeType.equals("image/webp"))) {
+                    Toast.makeText(this, "Please select a valid JPEG or PNG image.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                try (Cursor cursor = getContentResolver().query(selectedImageUri, null, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE);
+                        if (sizeIndex != -1) {
+                            long size = cursor.getLong(sizeIndex);
+                            if (size > 5 * 1024 * 1024) { // 5MB limit
+                                Toast.makeText(this, "Image file size must be less than 5MB.", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
             btnSave.setEnabled(false);
-            btnSave.setText("Saving...");
+            btnSave.setText("Uploading image...");
 
             String existingImageUrl = isEdit ? item.getImageUrl() : "";
 
             if (selectedImageUri != null) {
-                StorageReference storageRef = FirebaseStorage.getInstance()
-                        .getReference("menus/" + UUID.randomUUID().toString() + ".jpg");
+                uploadImageToCloudinary(selectedImageUri, new OnImageUploadListener() {
+                    @Override
+                    public void onSuccess(String secureUrl) {
+                        saveMenuData(item, isEdit, name, category, price, description, secureUrl, dialog, btnSave);
+                    }
 
-                storageRef.putFile(selectedImageUri)
-                        .addOnSuccessListener(taskSnapshot -> storageRef.getDownloadUrl()
-                                .addOnSuccessListener(uri -> saveMenuData(item, isEdit, name, category, price, description, uri.toString(), dialog, btnSave))
-                                .addOnFailureListener(e -> {
-                                    btnSave.setEnabled(true);
-                                    btnSave.setText(isEdit ? "Save Changes" : "Save Menu");
-                                    Toast.makeText(this, "Failed to get image URL: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                                }))
-                        .addOnFailureListener(e -> {
-                            btnSave.setEnabled(true);
-                            btnSave.setText(isEdit ? "Save Changes" : "Save Menu");
-                            Toast.makeText(this, "Image upload failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                        });
+                    @Override
+                    public void onError(String error) {
+                        btnSave.setEnabled(true);
+                        btnSave.setText(isEdit ? "Save Changes" : "Save Menu");
+                        Toast.makeText(AdminMenuActivity.this, "Image upload failed: " + error, Toast.LENGTH_LONG).show();
+                    }
+                });
             } else {
+                btnSave.setText("Saving...");
                 saveMenuData(item, isEdit, name, category, price, description, existingImageUrl != null ? existingImageUrl : "", dialog, btnSave);
             }
         });
 
         dialog.show();
+    }
+
+    private byte[] readBytesFromUri(Uri uri) {
+        try (InputStream inputStream = getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream byteBuffer = new ByteArrayOutputStream()) {
+            if (inputStream == null) return null;
+            int bufferSize = 1024;
+            byte[] buffer = new byte[bufferSize];
+            int len;
+            while ((len = inputStream.read(buffer)) != -1) {
+                byteBuffer.write(buffer, 0, len);
+            }
+            return byteBuffer.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void uploadImageToCloudinary(Uri uri, OnImageUploadListener listener) {
+        byte[] imageBytes = readBytesFromUri(uri);
+        if (imageBytes == null) {
+            listener.onError("Failed to read image file.");
+            return;
+        }
+
+        OkHttpClient client = new OkHttpClient();
+
+        RequestBody requestBody = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "menu_image.jpg",
+                        RequestBody.create(imageBytes, MediaType.parse("image/*")))
+                .addFormDataPart("upload_preset", "pondok_menu_upload")
+                .addFormDataPart("folder", "pondok_menus")
+                .build();
+
+        Request request = new Request.Builder()
+                .url("https://api.cloudinary.com/v1_1/pjb0d8ex/image/upload")
+                .post(requestBody)
+                .build();
+
+        client.newCall(request).enqueue(new okhttp3.Callback() {
+            @Override
+            public void onFailure(okhttp3.Call call, IOException e) {
+                runOnUiThread(() -> listener.onError(e.getMessage() != null ? e.getMessage() : "Network error"));
+            }
+
+            @Override
+            public void onResponse(okhttp3.Call call, okhttp3.Response response) throws IOException {
+                if (!response.isSuccessful()) {
+                    String errorBody = response.body() != null ? response.body().string() : "Unknown error";
+                    runOnUiThread(() -> listener.onError("Server error (" + response.code() + "): " + errorBody));
+                    return;
+                }
+
+                try {
+                    String jsonResponse = response.body().string();
+                    JSONObject jsonObject = new JSONObject(jsonResponse);
+                    String secureUrl = jsonObject.getString("secure_url");
+                    runOnUiThread(() -> listener.onSuccess(secureUrl));
+                } catch (Exception e) {
+                    runOnUiThread(() -> listener.onError("Failed to parse response: " + e.getMessage()));
+                }
+            }
+        });
+    }
+
+    interface OnImageUploadListener {
+        void onSuccess(String secureUrl);
+        void onError(String error);
     }
 
     private void saveMenuData(MenuItem item, boolean isEdit, String name, String category, long price, String description, String imageUrl, AlertDialog dialog, MaterialButton btnSave) {

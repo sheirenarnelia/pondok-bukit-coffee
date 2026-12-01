@@ -2,11 +2,10 @@ package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.util.Patterns;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -17,6 +16,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class LoginActivity extends AppCompatActivity {
+
+    private static final String TAG = "Login";
 
     private TextInputLayout tilEmail, tilPassword;
     private TextInputEditText etEmail, etPassword;
@@ -116,111 +118,108 @@ public class LoginActivity extends AppCompatActivity {
         // Show loading state
         btnLoginSubmit.setEnabled(false);
         btnLoginSubmit.setText("Signing in...");
+        Log.d(TAG, "Attempting Firebase Authentication for email: " + email);
 
-        final boolean[] isHandled = {false};
-        Handler timeoutHandler = new Handler(Looper.getMainLooper());
-        Runnable timeoutRunnable = () -> {
-            if (!isHandled[0] && !isFinishing()) {
-                isHandled[0] = true;
-                if (userManager.isEmailRegistered(email) && userManager.checkPassword(email, password)) {
-                    String role = userManager.getUserRole(email);
-                    String fullName = userManager.getUserFullName(email);
-                    routeUserByRole(role, fullName);
-                } else {
-                    btnLoginSubmit.setEnabled(true);
-                    btnLoginSubmit.setText(R.string.btn_login);
-                    tilEmail.setError("Connection timeout. Please check your network and try again.");
-                    tilEmail.requestFocus();
-                }
-            }
-        };
-        timeoutHandler.postDelayed(timeoutRunnable, 6000);
-
-        // 1. Try Firebase Authentication first
+        // Enforce Firebase Authentication (no local fallback bypassing Firebase Auth session)
         FirebaseAuth.getInstance().signInWithEmailAndPassword(email, password)
                 .addOnSuccessListener(authResult -> {
-                    String uid = authResult.getUser() != null ? authResult.getUser().getUid() : "";
-
-                    // Query role from Firestore
-                    FirebaseFirestore.getInstance("default").collection("users").document(uid).get()
-                            .addOnSuccessListener(documentSnapshot -> {
-                                if (isHandled[0] || isFinishing()) return;
-                                isHandled[0] = true;
-                                timeoutHandler.removeCallbacks(timeoutRunnable);
-
-                                String role = documentSnapshot.exists() && documentSnapshot.getString("role") != null
-                                        ? documentSnapshot.getString("role")
-                                        : userManager.getUserRole(email);
-                                String fullName = documentSnapshot.exists() && documentSnapshot.getString("fullName") != null
-                                        ? documentSnapshot.getString("fullName")
-                                        : userManager.getUserFullName(email);
-
-                                // Ensure demo admin always has role="admin" in Firestore
-                                if ("admin@pondokbukit.com".equalsIgnoreCase(email) && !"admin".equalsIgnoreCase(role)) {
-                                    role = "admin";
-                                    saveUserProfileToFirestore(uid, fullName, email, "admin");
-                                } else if (!documentSnapshot.exists() && !uid.isEmpty()) {
-                                    saveUserProfileToFirestore(uid, fullName, email, role);
-                                }
-
-                                routeUserByRole(role, fullName);
-                            })
-                            .addOnFailureListener(e -> {
-                                if (isHandled[0] || isFinishing()) return;
-                                isHandled[0] = true;
-                                timeoutHandler.removeCallbacks(timeoutRunnable);
-
-                                // Firestore read failed, fallback to local role mapping
-                                String role = userManager.getUserRole(email);
-                                String fullName = userManager.getUserFullName(email);
-                                routeUserByRole(role, fullName);
-                            });
-                })
-                .addOnFailureListener(e -> {
-                    if (isHandled[0] || isFinishing()) return;
-                    isHandled[0] = true;
-                    timeoutHandler.removeCallbacks(timeoutRunnable);
-
-                    // 2. Fallback to Local Auth (for pre-seeded demo accounts or offline test)
-                    if (userManager.isEmailRegistered(email)) {
-                        if (userManager.checkPassword(email, password)) {
-                            String role = userManager.getUserRole(email);
-                            String fullName = userManager.getUserFullName(email);
-
-                            // Auto-provision demo account into FirebaseAuth + Firestore so Admin/History screens work!
-                            FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
-                                    .addOnSuccessListener(authResult -> {
-                                        String uid = authResult.getUser() != null ? authResult.getUser().getUid() : "";
-                                        if (!uid.isEmpty()) {
-                                            saveUserProfileToFirestore(uid, fullName, email, role);
-                                        }
-                                        routeUserByRole(role, fullName);
-                                    })
-                                    .addOnFailureListener(regErr -> routeUserByRole(role, fullName));
-                            return;
-                        } else {
-                            btnLoginSubmit.setEnabled(true);
-                            btnLoginSubmit.setText(R.string.btn_login);
-                            tilPassword.setError("Incorrect password. Please try again.");
-                            tilPassword.requestFocus();
-                            return;
-                        }
+                    FirebaseUser user = authResult.getUser();
+                    if (user == null) {
+                        Log.e(TAG, "Firebase Auth succeeded but current user is null");
+                        showLoginError("Authentication failed.");
+                        return;
                     }
 
-                    btnLoginSubmit.setEnabled(true);
-                    btnLoginSubmit.setText(R.string.btn_login);
+                    String uid = user.getUid();
+                    Log.d(TAG, "Firebase Authentication successful. UID: " + uid);
+
+                    fetchUserRoleAndRoute(uid, email);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Firebase Authentication failed: " + e.getMessage(), e);
+
+                    // If user not found in Firebase Auth but exists in local UserManager (pre-seeded demo accounts),
+                    // auto-provision them into Firebase Auth so FirebaseAuth session is established properly.
+                    if (userManager.isEmailRegistered(email) && userManager.checkPassword(email, password)) {
+                        Log.d(TAG, "Pre-seeded demo account found locally. Auto-provisioning into Firebase Auth...");
+                        String role = userManager.getUserRole(email);
+                        String fullName = userManager.getUserFullName(email);
+
+                        FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
+                                .addOnSuccessListener(regResult -> {
+                                    FirebaseUser newUser = regResult.getUser();
+                                    if (newUser != null) {
+                                        String uid = newUser.getUid();
+                                        saveUserProfileToFirestore(uid, fullName, email, role);
+                                        Log.d(TAG, "Demo account auto-provisioned and signed in. UID: " + uid);
+                                        routeUserByRole(role, fullName);
+                                    } else {
+                                        showLoginError("Failed to initialize user session.");
+                                    }
+                                })
+                                .addOnFailureListener(regErr -> {
+                                    // If user already exists in Firebase Auth, attempt signing in again
+                                    FirebaseAuth.getInstance().signInWithEmailAndPassword(email, password)
+                                            .addOnSuccessListener(signInResult -> {
+                                                FirebaseUser existingUser = signInResult.getUser();
+                                                if (existingUser != null) {
+                                                    fetchUserRoleAndRoute(existingUser.getUid(), email);
+                                                } else {
+                                                    routeUserByRole(role, fullName);
+                                                }
+                                            })
+                                            .addOnFailureListener(signInErr -> {
+                                                Log.e(TAG, "Fallback sign in also failed: " + signInErr.getMessage());
+                                                showLoginError("Authentication error: " + e.getMessage());
+                                            });
+                                });
+                        return;
+                    }
 
                     String msg = e.getMessage() != null ? e.getMessage() : "Authentication failed";
                     if (msg.contains("no user record") || msg.contains("user-not-found") || msg.contains("INVALID_LOGIN_CREDENTIALS")) {
-                        tilEmail.setError("Account not found or invalid credentials. Please register first.");
-                        tilEmail.requestFocus();
+                        showLoginError("Account not found or incorrect password.");
+                    } else if (msg.contains("network") || msg.contains("Network")) {
+                        showLoginError("Network error. Please check your internet connection.");
                     } else if (msg.contains("password")) {
-                        tilPassword.setError("Incorrect password. Please try again.");
-                        tilPassword.requestFocus();
+                        showLoginError("Incorrect password. Please try again.");
                     } else {
-                        tilEmail.setError("Sign in error: " + msg);
-                        tilEmail.requestFocus();
+                        showLoginError("Sign in error: " + msg);
                     }
+                });
+    }
+
+    private void fetchUserRoleAndRoute(String uid, String email) {
+        FirebaseFirestore.getInstance("default").collection("users").document(uid).get()
+                .addOnSuccessListener(documentSnapshot -> {
+                    if (isFinishing() || isDestroyed()) return;
+
+                    String role = documentSnapshot.exists() && documentSnapshot.getString("role") != null
+                            ? documentSnapshot.getString("role")
+                            : ("admin@pondokbukit.com".equalsIgnoreCase(email) ? "admin" : "user");
+
+                    String fullName = documentSnapshot.exists() && documentSnapshot.getString("fullName") != null
+                            ? documentSnapshot.getString("fullName")
+                            : userManager.getUserFullName(email);
+
+                    // Ensure demo admin always has role="admin" in Firestore
+                    if ("admin@pondokbukit.com".equalsIgnoreCase(email) && !"admin".equalsIgnoreCase(role)) {
+                        role = "admin";
+                        saveUserProfileToFirestore(uid, fullName, email, "admin");
+                    } else if (!documentSnapshot.exists() && !uid.isEmpty()) {
+                        saveUserProfileToFirestore(uid, fullName, email, role);
+                    }
+
+                    Log.d(TAG, "Routing user with role: " + role);
+                    routeUserByRole(role, fullName);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Failed to fetch user role from Firestore: " + e.getMessage(), e);
+                    if (isFinishing() || isDestroyed()) return;
+
+                    String role = "admin@pondokbukit.com".equalsIgnoreCase(email) ? "admin" : userManager.getUserRole(email);
+                    String fullName = userManager.getUserFullName(email);
+                    routeUserByRole(role, fullName);
                 });
     }
 
@@ -231,10 +230,19 @@ public class LoginActivity extends AppCompatActivity {
         userData.put("email", email);
         userData.put("role", role);
         userData.put("createdAt", FieldValue.serverTimestamp());
-        FirebaseFirestore.getInstance().collection("users").document(uid).set(userData);
+        FirebaseFirestore.getInstance("default").collection("users").document(uid).set(userData);
+    }
+
+    private void showLoginError(String message) {
+        if (isFinishing() || isDestroyed()) return;
+        btnLoginSubmit.setEnabled(true);
+        btnLoginSubmit.setText(R.string.btn_login);
+        tilEmail.setError(message);
+        tilEmail.requestFocus();
     }
 
     private void routeUserByRole(String role, String fullName) {
+        if (isFinishing() || isDestroyed()) return;
         if ("admin".equalsIgnoreCase(role)) {
             Toast.makeText(this, "Welcome back, " + fullName + " (Admin)", Toast.LENGTH_SHORT).show();
             Intent intent = new Intent(LoginActivity.this, AdminDashboardActivity.class);
@@ -246,7 +254,6 @@ public class LoginActivity extends AppCompatActivity {
         }
         finish();
     }
-
 
     // Helper text watcher
     private abstract static class SimpleTextWatcher implements TextWatcher {

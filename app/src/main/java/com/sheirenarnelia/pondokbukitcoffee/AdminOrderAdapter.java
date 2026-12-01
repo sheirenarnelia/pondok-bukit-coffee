@@ -62,8 +62,11 @@ public class AdminOrderAdapter extends RecyclerView.Adapter<AdminOrderAdapter.Or
         if (action != null) {
             h.btnUpdateStatus.setVisibility(View.VISIBLE);
             h.btnUpdateStatus.setText(action);
+            h.btnUpdateStatus.setEnabled(true);
             h.btnUpdateStatus.setOnClickListener(v -> {
+                h.btnUpdateStatus.setEnabled(false);
                 if (listener != null) listener.onUpdateStatus(o);
+                v.postDelayed(() -> h.btnUpdateStatus.setEnabled(true), 1500);
             });
         } else {
             h.btnUpdateStatus.setVisibility(View.GONE);
