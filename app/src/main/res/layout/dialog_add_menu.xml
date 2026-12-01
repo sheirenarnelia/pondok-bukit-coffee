@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_dialog_rounded"
+    android:background="@color/pb_cream"
     android:fillViewport="true">
 
     <LinearLayout
@@ -18,7 +18,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
             android:text="Add New Menu"
-            android:textColor="@color/brand_espresso"
+            android:textColor="@color/pb_text"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -29,67 +29,53 @@
             android:layout_marginTop="2dp"
             android:layout_marginBottom="18dp"
             android:text="Fill in the details of the new item"
-            android:textColor="@color/brand_roast"
-            android:textSize="13sp" />
+            android:textColor="@color/pb_hint"
+            android:textSize="14sp" />
 
-        <!-- Menu name -->
+        <!-- Menu Name -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilMenuName"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/MenuInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Menu name"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp"
-            app:boxStrokeColor="@color/brand_terracotta"
-            app:hintTextColor="@color/brand_terracotta">
+            android:hint="Menu name">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etMenuName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textCapWords"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:textColor="@color/pb_text"
+                android:textSize="16sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Category dropdown -->
+        <!-- Category Dropdown -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilMenuCategory"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            style="@style/MenuInput.Dropdown"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="Category"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp"
-            app:boxStrokeColor="@color/brand_terracotta"
-            app:hintTextColor="@color/brand_terracotta">
+            android:hint="Category">
 
             <AutoCompleteTextView
                 android:id="@+id/actvMenuCategory"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="none" />
+                android:inputType="none"
+                android:textColor="@color/pb_text"
+                android:textSize="16sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <!-- Price -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilMenuPrice"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/MenuInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:hint="Price"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp"
-            app:boxStrokeColor="@color/brand_terracotta"
-            app:hintTextColor="@color/brand_terracotta"
             app:prefixText="Rp ">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -97,23 +83,19 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="number"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:textColor="@color/pb_text"
+                android:textSize="16sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <!-- Description -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilMenuDescription"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/MenuInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="Description"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp"
-            app:boxStrokeColor="@color/brand_terracotta"
-            app:hintTextColor="@color/brand_terracotta">
+            android:hint="Description">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etMenuDescription"
@@ -121,63 +103,114 @@
                 android:layout_height="wrap_content"
                 android:gravity="top"
                 android:inputType="textMultiLine|textCapSentences"
-                android:maxLines="4"
-                android:minLines="3" />
+                android:minLines="3"
+                android:textColor="@color/pb_text"
+                android:textSize="16sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Image URL -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilMenuImage"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
+        <!-- Image Picker Section -->
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="Image URL (optional)"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp"
-            app:boxStrokeColor="@color/brand_terracotta"
-            app:hintTextColor="@color/brand_terracotta">
+            android:layout_marginTop="16dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Menu photo"
+            android:textColor="@color/pb_text"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etMenuImage"
+        <FrameLayout
+            android:id="@+id/boxPhotoContainer"
+            android:layout_width="match_parent"
+            android:layout_height="170dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_photo_box"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground">
+
+            <!-- Placeholder View -->
+            <LinearLayout
+                android:id="@+id/layoutPhotoPlaceholder"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textUri"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <FrameLayout
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:background="@drawable/bg_circle">
+
+                    <ImageView
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_add_photo" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Tap to add photo"
+                    android:textColor="@color/pb_dark_brown"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="JPG or PNG from your gallery"
+                    android:textColor="@color/pb_hint"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Selected Image Preview -->
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/imgPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.PondokBukit.Rounded12" />
+        </FrameLayout>
 
         <!-- Buttons -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="24dp"
             android:gravity="end"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCancelMenu"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="52dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="Cancel"
                 android:textAllCaps="false"
-                android:textColor="@color/brand_espresso"
-                app:cornerRadius="14dp"
-                app:strokeColor="@color/brand_border" />
+                android:textColor="@color/pb_text"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/pb_stroke"
+                app:strokeWidth="2dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSaveMenu"
                 android:layout_width="wrap_content"
                 android:layout_height="52dp"
-                android:layout_marginStart="8dp"
-                android:minWidth="120dp"
+                android:layout_marginStart="12dp"
+                android:minWidth="130dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="Save Menu"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
-                app:backgroundTint="@color/brand_terracotta"
-                app:cornerRadius="14dp" />
+                app:backgroundTint="@color/pb_brown"
+                app:cornerRadius="12dp" />
         </LinearLayout>
 
     </LinearLayout>

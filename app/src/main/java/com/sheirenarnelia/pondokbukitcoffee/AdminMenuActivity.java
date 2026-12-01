@@ -1,18 +1,23 @@
 package com.sheirenarnelia.pondokbukitcoffee;
 
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
@@ -23,11 +28,14 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class AdminMenuActivity extends AppCompatActivity {
 
@@ -43,6 +51,11 @@ public class AdminMenuActivity extends AppCompatActivity {
 
     private final List<MenuItem> menuList = new ArrayList<>();
 
+    private Uri selectedImageUri = null;
+    private ImageView imgPreviewDialogRef = null;
+    private View layoutPhotoPlaceholderDialogRef = null;
+    private ActivityResultLauncher<String> imagePickerLauncher;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -53,6 +66,20 @@ public class AdminMenuActivity extends AppCompatActivity {
         rvAdminMenu = findViewById(R.id.rvAdminMenu);
         tvEmptyMenu = findViewById(R.id.tvEmptyMenu);
         btnAddMenu = findViewById(R.id.btnAddMenu);
+
+        imagePickerLauncher = registerForActivityResult(
+                new ActivityResultContracts.GetContent(),
+                uri -> {
+                    if (uri != null) {
+                        selectedImageUri = uri;
+                        if (imgPreviewDialogRef != null && layoutPhotoPlaceholderDialogRef != null) {
+                            layoutPhotoPlaceholderDialogRef.setVisibility(View.GONE);
+                            imgPreviewDialogRef.setVisibility(View.VISIBLE);
+                            imgPreviewDialogRef.setImageURI(uri);
+                        }
+                    }
+                }
+        );
 
         MaterialButton btnBack = findViewById(R.id.btnBackMenu);
         btnBack.setOnClickListener(v -> finish());
@@ -196,6 +223,7 @@ public class AdminMenuActivity extends AppCompatActivity {
         if (!adminVerified) return;
 
         boolean isEdit = item != null;
+        selectedImageUri = null;
 
         View view = LayoutInflater.from(this)
                 .inflate(R.layout.dialog_add_menu, null);
@@ -211,12 +239,18 @@ public class AdminMenuActivity extends AppCompatActivity {
         AutoCompleteTextView actvCategory = view.findViewById(R.id.actvMenuCategory);
         TextInputEditText etPrice = view.findViewById(R.id.etMenuPrice);
         TextInputEditText etDescription = view.findViewById(R.id.etMenuDescription);
-        TextInputEditText etImageUrl = view.findViewById(R.id.etMenuImage);
+
+        View boxPhotoContainer = view.findViewById(R.id.boxPhotoContainer);
+        View layoutPhotoPlaceholder = view.findViewById(R.id.layoutPhotoPlaceholder);
+        ImageView imgPreview = view.findViewById(R.id.imgPreview);
+
+        imgPreviewDialogRef = imgPreview;
+        layoutPhotoPlaceholderDialogRef = layoutPhotoPlaceholder;
 
         MaterialButton btnCancel = view.findViewById(R.id.btnCancelMenu);
         MaterialButton btnSave = view.findViewById(R.id.btnSaveMenu);
 
-        // Category dropdown (same categories as the seeded menu)
+        // Category dropdown (Coffee, Non-Coffee, Main Course, Snacks)
         String[] categories = {
                 "Coffee",
                 "Non-Coffee",
@@ -243,8 +277,21 @@ public class AdminMenuActivity extends AppCompatActivity {
 
             etPrice.setText(String.valueOf(item.getPrice()));
             etDescription.setText(item.getDescription());
-            etImageUrl.setText(item.getImageUrl());
+
+            if (item.getImageUrl() != null && !item.getImageUrl().isEmpty()) {
+                layoutPhotoPlaceholder.setVisibility(View.GONE);
+                imgPreview.setVisibility(View.VISIBLE);
+                Glide.with(this).load(item.getImageUrl()).into(imgPreview);
+            } else {
+                layoutPhotoPlaceholder.setVisibility(View.VISIBLE);
+                imgPreview.setVisibility(View.GONE);
+            }
+        } else {
+            layoutPhotoPlaceholder.setVisibility(View.VISIBLE);
+            imgPreview.setVisibility(View.GONE);
         }
+
+        boxPhotoContainer.setOnClickListener(v -> imagePickerLauncher.launch("image/*"));
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setView(view)
@@ -280,16 +327,15 @@ public class AdminMenuActivity extends AppCompatActivity {
             String description = etDescription.getText() != null
                     ? etDescription.getText().toString().trim() : "";
 
-            String imageUrl = etImageUrl.getText() != null
-                    ? etImageUrl.getText().toString().trim() : "";
-
             if (name.isEmpty()) {
                 tilName.setError("Enter menu name");
+                tilName.requestFocus();
                 return;
             }
 
             if (category.isEmpty()) {
                 tilCategory.setError("Choose a category");
+                tilCategory.requestFocus();
                 return;
             }
 
@@ -300,55 +346,84 @@ public class AdminMenuActivity extends AppCompatActivity {
 
                 if (price <= 0) {
                     tilPrice.setError("Enter a valid price");
+                    tilPrice.requestFocus();
                     return;
                 }
 
             } catch (NumberFormatException e) {
                 tilPrice.setError("Enter a valid price");
+                tilPrice.requestFocus();
                 return;
             }
 
-            DocumentReference reference;
-
-            if (isEdit) {
-                reference = db.collection("menus").document(item.getId());
-            } else {
-                reference = db.collection("menus").document();
-            }
-
-            Map<String, Object> data = new HashMap<>();
-
-            data.put("id", reference.getId());
-            data.put("name", name);
-            data.put("category", category);
-            data.put("price", price);
-            data.put("description", description);
-            data.put("imageUrl", imageUrl);
-
             btnSave.setEnabled(false);
+            btnSave.setText("Saving...");
 
-            com.google.android.gms.tasks.Task<Void> task =
-                    isEdit ? reference.update(data) : reference.set(data);
+            String existingImageUrl = isEdit ? item.getImageUrl() : "";
 
-            task.addOnSuccessListener(unused -> {
+            if (selectedImageUri != null) {
+                StorageReference storageRef = FirebaseStorage.getInstance()
+                        .getReference("menus/" + UUID.randomUUID().toString() + ".jpg");
 
-                        Toast.makeText(this,
-                                isEdit ? "Menu updated" : "Menu added",
-                                Toast.LENGTH_SHORT).show();
-
-                        dialog.dismiss();
-                    })
-                    .addOnFailureListener(e -> {
-
-                        btnSave.setEnabled(true);
-
-                        Toast.makeText(this,
-                                "Save failed: " + e.getMessage(),
-                                Toast.LENGTH_LONG).show();
-                    });
+                storageRef.putFile(selectedImageUri)
+                        .addOnSuccessListener(taskSnapshot -> storageRef.getDownloadUrl()
+                                .addOnSuccessListener(uri -> saveMenuData(item, isEdit, name, category, price, description, uri.toString(), dialog, btnSave))
+                                .addOnFailureListener(e -> {
+                                    btnSave.setEnabled(true);
+                                    btnSave.setText(isEdit ? "Save Changes" : "Save Menu");
+                                    Toast.makeText(this, "Failed to get image URL: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                }))
+                        .addOnFailureListener(e -> {
+                            btnSave.setEnabled(true);
+                            btnSave.setText(isEdit ? "Save Changes" : "Save Menu");
+                            Toast.makeText(this, "Image upload failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        });
+            } else {
+                saveMenuData(item, isEdit, name, category, price, description, existingImageUrl != null ? existingImageUrl : "", dialog, btnSave);
+            }
         });
 
         dialog.show();
+    }
+
+    private void saveMenuData(MenuItem item, boolean isEdit, String name, String category, long price, String description, String imageUrl, AlertDialog dialog, MaterialButton btnSave) {
+        DocumentReference reference;
+
+        if (isEdit) {
+            reference = db.collection("menus").document(item.getId());
+        } else {
+            reference = db.collection("menus").document();
+        }
+
+        Map<String, Object> data = new HashMap<>();
+
+        data.put("id", reference.getId());
+        data.put("name", name);
+        data.put("category", category);
+        data.put("price", price);
+        data.put("description", description);
+        data.put("imageUrl", imageUrl);
+
+        com.google.android.gms.tasks.Task<Void> task =
+                isEdit ? reference.update(data) : reference.set(data);
+
+        task.addOnSuccessListener(unused -> {
+
+                    Toast.makeText(this,
+                            isEdit ? "Menu updated" : "Menu added",
+                            Toast.LENGTH_SHORT).show();
+
+                    dialog.dismiss();
+                })
+                .addOnFailureListener(e -> {
+
+                    btnSave.setEnabled(true);
+                    btnSave.setText(isEdit ? "Save Changes" : "Save Menu");
+
+                    Toast.makeText(this,
+                            "Save failed: " + e.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                });
     }
 
     // Delete Menu

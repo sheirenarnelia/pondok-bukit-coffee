@@ -1,22 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Modern Artisanal Coffee Palette (Pondok Bukit) -->
-    <!-- Clean, warm, bright ivory background (No more dull/muddy yellow) -->
-    <color name="brand_cream_bg">#FAF7F2</color>        
+    <color name="brand_cream_bg">#FAF7F2</color>
     <color name="brand_surface">#FFFFFF</color>         
     <color name="brand_surface_subtle">#F4EFEA</color>  
     
     <!-- Brand Primary & Accents -->
-    <color name="brand_terracotta">#BD5A30</color>      <!-- Elegant Terracotta Clay -->
-    <color name="brand_terracotta_dark">#9C431F</color> <!-- Pressed / Focused -->
-    <color name="brand_terracotta_light">#F8ECE6</color><!-- Tint / Selected pills -->
+    <color name="brand_terracotta">#BD5A30</color>
+    <color name="brand_terracotta_dark">#9C431F</color>
+    <color name="brand_terracotta_light">#F8ECE6</color>
     
+    <!-- Custom Palette requested -->
+    <color name="pb_cream">#FAF5EE</color>
+    <color name="pb_brown">#B5532B</color>
+    <color name="pb_dark_brown">#6B2E14</color>
+    <color name="pb_text">#2B1B14</color>
+    <color name="pb_hint">#6D5A50</color>
+    <color name="pb_stroke">#7A5A4A</color>
+    <color name="photo_box_bg">#F8E4D5</color>
+    <color name="photo_circle_bg">#EBC3A8</color>
+
     <!-- Typography & Neutrals -->
-    <color name="brand_espresso">#241713</color>        <!-- Deep Roast for high-contrast crisp text -->
-    <color name="brand_roast">#6B5C54</color>           <!-- Warm Muted Grey-Brown for body text -->
-    <color name="brand_caption">#988981</color>         <!-- Soft captions & placeholders -->
-    <color name="text_hint">#988981</color>
-    <color name="brand_border">#EAE2D8</color>          <!-- Hairline modern borders -->
+    <color name="brand_espresso">#241713</color>
+    <color name="brand_roast">#6B5C54</color>
+    <color name="brand_caption">#988981</color>
+    <color name="text_hint">#6D5A50</color>
+    <color name="brand_border">#EAE2D8</color>
     
     <!-- Status Colors -->
     <color name="status_diproses">#D97724</color>       
