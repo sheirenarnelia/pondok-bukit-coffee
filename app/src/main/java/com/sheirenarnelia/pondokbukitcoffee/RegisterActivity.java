@@ -186,7 +186,7 @@ public class RegisterActivity extends AppCompatActivity {
                     userData.put("createdAt", FieldValue.serverTimestamp());
 
                     if (!uid.isEmpty()) {
-                        FirebaseFirestore.getInstance().collection("users").document(uid).set(userData);
+                        FirebaseFirestore.getInstance("default").collection("users").document(uid).set(userData);
                     }
 
                     // 3. Cache locally & navigate immediately to Login

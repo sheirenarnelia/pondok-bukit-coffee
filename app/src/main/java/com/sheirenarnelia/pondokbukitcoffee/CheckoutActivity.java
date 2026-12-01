@@ -54,7 +54,7 @@ public class CheckoutActivity extends AppCompatActivity {
         setContentView(R.layout.activity_checkout);
 
         // Inisialisasi Firebase
-        db = FirebaseFirestore.getInstance();
+        db = FirebaseFirestore.getInstance("default");
 
    
         rgOrderType = findViewById(R.id.rgOrderType);
@@ -216,7 +216,7 @@ public class CheckoutActivity extends AppCompatActivity {
         orderData.put("items", itemsList);
 
         // Save order to Cloud Firestore (non-blocking)
-        FirebaseFirestore.getInstance().collection("orders").add(orderData)
+        FirebaseFirestore.getInstance("default").collection("orders").add(orderData)
                 .addOnSuccessListener(docRef -> {
                     android.util.Log.d("Checkout", "Order saved successfully with ID: " + docRef.getId());
                 })

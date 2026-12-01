@@ -48,7 +48,7 @@ public class AdminMenuActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_admin_menu);
 
-        db = FirebaseFirestore.getInstance();
+        db = FirebaseFirestore.getInstance("default");
 
         rvAdminMenu = findViewById(R.id.rvAdminMenu);
         tvEmptyMenu = findViewById(R.id.tvEmptyMenu);

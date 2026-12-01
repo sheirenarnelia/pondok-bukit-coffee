@@ -61,7 +61,7 @@ public class MenuListActivity extends AppCompatActivity {
         applyFilters();
 
         // 2. Sync & seed with Firestore in background
-        db = FirebaseFirestore.getInstance();
+        db = FirebaseFirestore.getInstance("default");
         loadMenusFromFirestore();
         FirebaseSeeder.seedMenuDataIfEmpty(db, null);
     }

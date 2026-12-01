@@ -142,7 +142,7 @@ public class LoginActivity extends AppCompatActivity {
                     String uid = authResult.getUser() != null ? authResult.getUser().getUid() : "";
 
                     // Query role from Firestore
-                    FirebaseFirestore.getInstance().collection("users").document(uid).get()
+                    FirebaseFirestore.getInstance("default").collection("users").document(uid).get()
                             .addOnSuccessListener(documentSnapshot -> {
                                 if (isHandled[0] || isFinishing()) return;
                                 isHandled[0] = true;
