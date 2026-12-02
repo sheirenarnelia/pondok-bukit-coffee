@@ -141,7 +141,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-medium"
-                            android:text="Demo Accounts (Password: 123456):"
+                            android:text="Demo Accounts:"
                             android:textColor="@color/brand_espresso"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -150,7 +150,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Customer: customer@pondokbukit.com\nAdmin: admin@pondokbukit.com"
+                            android:text="Customer: customer@pondokbukit.com (Pass: 123456)\nAdmin: admin@pondokbukit.com (Pass: admin123)"
                             android:textColor="@color/brand_roast"
                             android:textSize="11sp" />
                     </LinearLayout>

@@ -17,10 +17,8 @@ public class UserManager {
     }
 
     private void seedDefaultAccounts() {
-        // Seed default Admin account if not already present
-        if (!isEmailRegistered("admin@pondokbukit.com")) {
-            registerUser("admin@pondokbukit.com", "123456", "Store Manager", "admin");
-        }
+        // Seed default Admin account (always ensure password is updated to admin123)
+        registerUser("admin@pondokbukit.com", "admin123", "Store Manager", "admin");
         // Seed default Customer account
         if (!isEmailRegistered("customer@pondokbukit.com")) {
             registerUser("customer@pondokbukit.com", "123456", "Loyal Customer", "user");
