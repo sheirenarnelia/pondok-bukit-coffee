@@ -177,14 +177,17 @@ public class LoginActivity extends AppCompatActivity {
                     }
 
                     String msg = e.getMessage() != null ? e.getMessage() : "Authentication failed";
-                    if (msg.contains("no user record") || msg.contains("user-not-found") || msg.contains("INVALID_LOGIN_CREDENTIALS")) {
-                        showLoginError("Account not found or incorrect password.");
+                    if (msg.contains("no user record") || msg.contains("user-not-found")) {
+                        showLoginError("Email not registered. Please sign up first.");
+                    } else if (msg.contains("supplied auth credential is incorrect")
+                            || msg.contains("INVALID_LOGIN_CREDENTIALS")
+                            || msg.contains("wrong-password")
+                            || msg.contains("password")) {
+                        showLoginError("Incorrect email or password. Please try again.");
                     } else if (msg.contains("network") || msg.contains("Network")) {
                         showLoginError("Network error. Please check your internet connection.");
-                    } else if (msg.contains("password")) {
-                        showLoginError("Incorrect password. Please try again.");
                     } else {
-                        showLoginError("Sign in error: " + msg);
+                        showLoginError("Sign in failed. Please check your credentials and try again.");
                     }
                 });
     }
