@@ -130,14 +130,15 @@
                         app:boxCornerRadiusTopEnd="12dp"
                         app:boxCornerRadiusTopStart="12dp"
                         app:boxStrokeColor="@color/brand_terracotta"
-                        app:hintTextColor="@color/brand_terracotta">
+                        app:hintTextColor="@color/brand_terracotta"
+                        app:placeholderText="Enter your name"
+                        app:placeholderTextColor="@color/brand_caption">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etCustomerName"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="textPersonName"
-                            android:text="Sheiren"
                             android:textColor="@color/brand_espresso"
                             android:textSize="15sp" />
                     </com.google.android.material.textfield.TextInputLayout>
