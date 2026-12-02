@@ -39,7 +39,7 @@
                 android:layout_marginTop="16dp"
                 android:fontFamily="@font/playfair_display_bold"
                 android:text="@string/register_title"
-                android:textColor="@color/brand_espresso"
+                android:textColor="@color/black"
                 android:textSize="28sp"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -52,7 +52,7 @@
                 android:layout_marginTop="6dp"
                 android:fontFamily="@font/plus_jakarta_sans_medium"
                 android:text="Join us to enjoy handcrafted artisanal brews."
-                android:textColor="@color/brand_roast"
+                android:textColor="@color/brand_espresso"
                 android:textSize="14sp"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -86,19 +86,21 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/name_label"
+                        android:textColorHint="@color/brand_espresso"
                         app:boxCornerRadiusBottomEnd="14dp"
                         app:boxCornerRadiusBottomStart="14dp"
                         app:boxCornerRadiusTopEnd="14dp"
                         app:boxCornerRadiusTopStart="14dp"
                         app:boxStrokeColor="@color/brand_terracotta"
-                        app:hintTextColor="@color/brand_terracotta">
+                        app:hintTextColor="@color/brand_espresso">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etFullName"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="textPersonName"
-                            android:textColor="@color/brand_espresso"
+                            android:textColor="@color/black"
+                            android:textColorHint="@color/brand_espresso"
                             android:textSize="15sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -110,19 +112,21 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:hint="@string/email_label"
+                        android:textColorHint="@color/brand_espresso"
                         app:boxCornerRadiusBottomEnd="14dp"
                         app:boxCornerRadiusBottomStart="14dp"
                         app:boxCornerRadiusTopEnd="14dp"
                         app:boxCornerRadiusTopStart="14dp"
                         app:boxStrokeColor="@color/brand_terracotta"
-                        app:hintTextColor="@color/brand_terracotta">
+                        app:hintTextColor="@color/brand_espresso">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etRegisterEmail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="textEmailAddress"
-                            android:textColor="@color/brand_espresso"
+                            android:textColor="@color/black"
+                            android:textColorHint="@color/brand_espresso"
                             android:textSize="15sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -134,20 +138,23 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:hint="@string/password_label"
+                        android:textColorHint="@color/brand_espresso"
                         app:boxCornerRadiusBottomEnd="14dp"
                         app:boxCornerRadiusBottomStart="14dp"
                         app:boxCornerRadiusTopEnd="14dp"
                         app:boxCornerRadiusTopStart="14dp"
                         app:boxStrokeColor="@color/brand_terracotta"
                         app:endIconMode="password_toggle"
-                        app:hintTextColor="@color/brand_terracotta">
+                        app:endIconTint="@color/brand_espresso"
+                        app:hintTextColor="@color/brand_espresso">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etRegisterPassword"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="textPassword"
-                            android:textColor="@color/brand_espresso"
+                            android:textColor="@color/black"
+                            android:textColorHint="@color/brand_espresso"
                             android:textSize="15sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -159,20 +166,23 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:hint="@string/confirm_password_label"
+                        android:textColorHint="@color/brand_espresso"
                         app:boxCornerRadiusBottomEnd="14dp"
                         app:boxCornerRadiusBottomStart="14dp"
                         app:boxCornerRadiusTopEnd="14dp"
                         app:boxCornerRadiusTopStart="14dp"
                         app:boxStrokeColor="@color/brand_terracotta"
                         app:endIconMode="password_toggle"
-                        app:hintTextColor="@color/brand_terracotta">
+                        app:endIconTint="@color/brand_espresso"
+                        app:hintTextColor="@color/brand_espresso">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etConfirmPassword"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="textPassword"
-                            android:textColor="@color/brand_espresso"
+                            android:textColor="@color/black"
+                            android:textColorHint="@color/brand_espresso"
                             android:textSize="15sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -212,7 +222,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/have_account_prompt"
-                    android:textColor="@color/brand_roast"
+                    android:textColor="@color/brand_espresso"
                     android:textSize="14sp" />
 
                 <TextView
