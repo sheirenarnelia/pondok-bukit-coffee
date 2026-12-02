@@ -113,6 +113,7 @@ public class CheckoutActivity extends AppCompatActivity {
             public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
                 View view = super.getDropDownView(position, convertView, parent);
                 TextView tv = view.findViewById(android.R.id.text1);
+                tv.setBackgroundColor(getResources().getColor(R.color.brand_surface));
                 tv.setTextColor(getResources().getColor(R.color.brand_espresso));
                 tv.setTextSize(15f);
                 tv.setPadding(24, 24, 24, 24);
