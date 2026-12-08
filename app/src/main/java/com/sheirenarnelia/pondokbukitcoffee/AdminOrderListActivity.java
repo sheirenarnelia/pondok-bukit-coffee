@@ -1,9 +1,17 @@
 package com.sheirenarnelia.pondokbukitcoffee;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
+import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -13,15 +21,19 @@ import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.ChipGroup;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Source;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public class AdminOrderListActivity extends AppCompatActivity {
 
@@ -30,13 +42,20 @@ public class AdminOrderListActivity extends AppCompatActivity {
     private RecyclerView rvAdminOrders;
     private TextView tvEmptyAdmin;
     private ImageButton btnBackAdmin;
+    private EditText etSearchOrder;
+    private ChipGroup chipGroupOrderStatus;
+    private CheckBox cbSelectAllOrders;
+    private MaterialButton btnBulkReady, btnBulkComplete;
     private AdminOrderAdapter adapter;
 
     private FirebaseFirestore db;
     private ListenerRegistration orderListener;
     private boolean adminVerified = false;
 
+    private final List<Order> allOrders = new ArrayList<>();
     private final List<Order> orders = new ArrayList<>();
+    private String currentStatusFilter = "All";
+    private String currentSearchQuery = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,15 +67,37 @@ public class AdminOrderListActivity extends AppCompatActivity {
         rvAdminOrders = findViewById(R.id.rvAdminOrders);
         tvEmptyAdmin = findViewById(R.id.tvEmptyAdmin);
         btnBackAdmin = findViewById(R.id.btnBackAdmin);
+        etSearchOrder = findViewById(R.id.etSearchOrder);
+        chipGroupOrderStatus = findViewById(R.id.chipGroupOrderStatus);
+        cbSelectAllOrders = findViewById(R.id.cbSelectAllOrders);
+        btnBulkReady = findViewById(R.id.btnBulkReady);
+        btnBulkComplete = findViewById(R.id.btnBulkComplete);
 
         btnBackAdmin.setOnClickListener(v -> finish());
 
         rvAdminOrders.setLayoutManager(new LinearLayoutManager(this));
 
-        adapter = new AdminOrderAdapter(
-                orders, this::confirmStatusUpdate);
+        adapter = new AdminOrderAdapter(orders, this::confirmStatusUpdate);
+        adapter.setOnOrderActionListener(new AdminOrderAdapter.OnOrderActionListener() {
+            @Override
+            public void onSelectionChanged(int selectedCount) {
+                int vis = selectedCount > 0 ? View.VISIBLE : View.GONE;
+                btnBulkReady.setVisibility(vis);
+                btnBulkComplete.setVisibility(vis);
+                btnBulkReady.setText("Mark Ready (" + selectedCount + ")");
+                btnBulkComplete.setText("Complete (" + selectedCount + ")");
+            }
+
+            @Override
+            public void onViewProof(Order order) {
+                showPaymentProofDialog(order);
+            }
+        });
 
         rvAdminOrders.setAdapter(adapter);
+
+        setupSearchAndFilters();
+        setupBulkActions();
 
         showMessage("Loading orders...");
     }
@@ -165,7 +206,7 @@ public class AdminOrderListActivity extends AppCompatActivity {
 
                     Log.d(TAG, "Documents received: " + snapshot.size());
 
-                    orders.clear();
+                    allOrders.clear();
 
                     for (DocumentSnapshot document : snapshot) {
                         Order order = null;
@@ -185,36 +226,20 @@ public class AdminOrderListActivity extends AppCompatActivity {
 
                         if (order != null) {
                             order.setId(document.getId());
-                            orders.add(order);
+                            allOrders.add(order);
                         }
                     }
 
                     // Sort orders from newest to oldest
-                    orders.sort((a, b) -> {
-
+                    allOrders.sort((a, b) -> {
                         if (a.getCreatedAt() == null)
                             return b.getCreatedAt() == null ? 0 : 1;
-
                         if (b.getCreatedAt() == null)
                             return -1;
-
-                        return b.getCreatedAt()
-                                .compareTo(a.getCreatedAt());
+                        return b.getCreatedAt().compareTo(a.getCreatedAt());
                     });
 
-                    adapter.notifyDataSetChanged();
-
-                    if (orders.isEmpty()) {
-
-                        showMessage(snapshot.isEmpty()
-                                ? "No orders yet"
-                                : "Orders found but could not be read. Check Logcat (AdminOrders).");
-
-                    } else {
-
-                        tvEmptyAdmin.setVisibility(View.GONE);
-                        rvAdminOrders.setVisibility(View.VISIBLE);
-                    }
+                    applyOrderFilters();
                 });
     }
 
@@ -328,12 +353,14 @@ public class AdminOrderListActivity extends AppCompatActivity {
     private Order parseOrderManually(DocumentSnapshot doc) {
         Order o = new Order();
         o.setId(doc.getId());
+        o.setOrderCode(doc.getString("orderCode"));
         o.setUserId(doc.getString("userId"));
         o.setUserName(doc.getString("userName"));
         o.setOrderType(doc.getString("orderType"));
         o.setTableNumber(doc.getString("tableNumber"));
         o.setPickupName(doc.getString("pickupName"));
         o.setPaymentMethod(doc.getString("paymentMethod"));
+        o.setPaymentProofBase64(doc.getString("paymentProofBase64"));
         o.setNote(doc.getString("note"));
         o.setStatus(doc.getString("status") != null ? doc.getString("status") : Order.STATUS_DIPROSES);
 
@@ -353,5 +380,120 @@ public class AdminOrderListActivity extends AppCompatActivity {
             o.setItems((List<java.util.Map<String, Object>>) itemsObj);
         }
         return o;
+    }
+
+    private void setupSearchAndFilters() {
+        etSearchOrder.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                currentSearchQuery = s.toString().trim().toLowerCase();
+                applyOrderFilters();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {}
+        });
+
+        chipGroupOrderStatus.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.isEmpty()) return;
+            int id = checkedIds.get(0);
+            if (id == R.id.chipOrderProcessing) {
+                currentStatusFilter = Order.STATUS_DIPROSES;
+            } else if (id == R.id.chipOrderReady) {
+                currentStatusFilter = Order.STATUS_SIAP;
+            } else if (id == R.id.chipOrderCompleted) {
+                currentStatusFilter = Order.STATUS_SELESAI;
+            } else {
+                currentStatusFilter = "All";
+            }
+            cbSelectAllOrders.setChecked(false);
+            adapter.clearSelection();
+            applyOrderFilters();
+        });
+    }
+
+    private void applyOrderFilters() {
+        orders.clear();
+        for (Order o : allOrders) {
+            boolean matchesStatus = "All".equals(currentStatusFilter)
+                    || currentStatusFilter.equalsIgnoreCase(o.getStatus());
+
+            String shortId = o.getShortId() != null ? o.getShortId().toLowerCase() : "";
+            String userName = o.getUserName() != null ? o.getUserName().toLowerCase() : "";
+            boolean matchesSearch = currentSearchQuery.isEmpty()
+                    || shortId.contains(currentSearchQuery)
+                    || userName.contains(currentSearchQuery);
+
+            if (matchesStatus && matchesSearch) {
+                orders.add(o);
+            }
+        }
+        adapter.notifyDataSetChanged();
+        if (orders.isEmpty()) {
+            showMessage(allOrders.isEmpty() ? "No orders yet" : "No matching orders found");
+        } else {
+            tvEmptyAdmin.setVisibility(View.GONE);
+            rvAdminOrders.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void setupBulkActions() {
+        cbSelectAllOrders.setOnCheckedChangeListener((buttonView, isChecked) -> adapter.selectAll(isChecked));
+
+        btnBulkReady.setOnClickListener(v -> bulkUpdateStatus(Order.STATUS_SIAP, "Ready"));
+        btnBulkComplete.setOnClickListener(v -> bulkUpdateStatus(Order.STATUS_SELESAI, "Completed"));
+    }
+
+    private void bulkUpdateStatus(String targetStatus, String label) {
+        if (!adminVerified) return;
+        Set<String> selected = adapter.getSelectedIds();
+        if (selected.isEmpty()) return;
+
+        new AlertDialog.Builder(this)
+                .setTitle("Bulk Update Orders")
+                .setMessage("Mark " + selected.size() + " selected order(s) as " + label + "?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Yes", (dialog, which) -> {
+                    WriteBatch batch = db.batch();
+                    for (String docId : selected) {
+                        batch.update(db.collection("orders").document(docId), "status", targetStatus);
+                    }
+                    batch.commit()
+                            .addOnSuccessListener(unused -> {
+                                Toast.makeText(this, selected.size() + " order(s) updated to " + label, Toast.LENGTH_SHORT).show();
+                                cbSelectAllOrders.setChecked(false);
+                                adapter.clearSelection();
+                            })
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this, "Bulk update failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                })
+                .show();
+    }
+
+    private void showPaymentProofDialog(Order order) {
+        String base64 = order.getPaymentProofBase64();
+        if (base64 == null || base64.isEmpty()) {
+            Toast.makeText(this, "No payment proof available.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(bitmap);
+            iv.setAdjustViewBounds(true);
+            iv.setPadding(24, 24, 24, 24);
+
+            new AlertDialog.Builder(this)
+                    .setTitle("Payment Proof — #" + order.getShortId())
+                    .setView(iv)
+                    .setPositiveButton("Close", null)
+                    .show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Failed to display payment proof.", Toast.LENGTH_SHORT).show();
+        }
     }
 }

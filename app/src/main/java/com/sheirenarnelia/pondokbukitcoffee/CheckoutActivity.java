@@ -1,19 +1,27 @@
 package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -24,6 +32,8 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -31,6 +41,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 
 public class CheckoutActivity extends AppCompatActivity {
 
@@ -42,8 +53,18 @@ public class CheckoutActivity extends AppCompatActivity {
     private CheckBox cbCutlery;
     private Spinner spPaymentMethod;
     private TextView tvCheckoutSubtotal, tvCheckoutTax, tvCheckoutTotal;
-    private MaterialButton btnConfirmOrder;
+    private MaterialButton btnConfirmOrder, btnUploadProof;
     private ImageButton btnBackCheckout;
+    private TextView tvProofStatus;
+    private ImageView ivProofPreview;
+    private String paymentProofBase64 = "";
+
+    private final ActivityResultLauncher<String> pickProofLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null) {
+                    processSelectedProof(uri);
+                }
+            });
 
     private final NumberFormat currencyFormatter = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
     private FirebaseFirestore db; // Tambahan inisialisasi Firebase
@@ -77,6 +98,11 @@ public class CheckoutActivity extends AppCompatActivity {
 
         btnConfirmOrder = findViewById(R.id.btnConfirmOrder);
         btnBackCheckout = findViewById(R.id.btnBackCheckout);
+        btnUploadProof = findViewById(R.id.btnUploadProof);
+        tvProofStatus = findViewById(R.id.tvProofStatus);
+        ivProofPreview = findViewById(R.id.ivProofPreview);
+
+        btnUploadProof.setOnClickListener(v -> pickProofLauncher.launch("image/*"));
 
         // Setup 2 Payment Options (Cash vs QRIS)
         setupPaymentSpinner();
@@ -176,8 +202,17 @@ public class CheckoutActivity extends AppCompatActivity {
         String orderType = isDineIn ? "Dine-in" : "Pickup";
         String orderTypeDisplay = isDineIn ? "Dine-in" : "Takeaway / Pickup";
         String selectedPayment = spPaymentMethod.getSelectedItem().toString();
+        boolean isQris = spPaymentMethod.getSelectedItemPosition() == 1;
+
+        if (isQris && TextUtils.isEmpty(paymentProofBase64)) {
+            Toast.makeText(this, "Please upload your QRIS / transfer payment proof first.", Toast.LENGTH_SHORT).show();
+            btnUploadProof.requestFocus();
+            return;
+        }
+
         CartManager cm = CartManager.getInstance();
         int totalAmount = cm.getTotalPrice();
+        String orderCode = "ORD-" + (1000 + new Random().nextInt(9000));
 
         String notes = etOrderNotes.getText() != null ? etOrderNotes.getText().toString().trim() : "";
         String fullNote = notes;
@@ -191,11 +226,15 @@ public class CheckoutActivity extends AppCompatActivity {
         String userId = currentUser != null ? currentUser.getUid() : "guest_user";
 
         Map<String, Object> orderData = new HashMap<>();
+        orderData.put("orderCode", orderCode);
         orderData.put("userId", userId);
         orderData.put("userName", customerName);
         orderData.put("orderType", orderType);
         orderData.put("pickupName", customerName);
         orderData.put("paymentMethod", selectedPayment);
+        if (isQris && !TextUtils.isEmpty(paymentProofBase64)) {
+            orderData.put("paymentProofBase64", paymentProofBase64);
+        }
         orderData.put("note", fullNote);
         orderData.put("status", Order.STATUS_DIPROSES);
         orderData.put("total", (double) totalAmount);
@@ -227,6 +266,7 @@ public class CheckoutActivity extends AppCompatActivity {
 
         // Inflate elegant custom order success dialog
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_order_success, null);
+        TextView tvSuccessOrderId = dialogView.findViewById(R.id.tvSuccessOrderId);
         TextView tvSuccessCustomer = dialogView.findViewById(R.id.tvSuccessCustomer);
         TextView tvSuccessType = dialogView.findViewById(R.id.tvSuccessType);
         TextView tvSuccessPayment = dialogView.findViewById(R.id.tvSuccessPayment);
@@ -234,6 +274,7 @@ public class CheckoutActivity extends AppCompatActivity {
         MaterialButton btnSuccessBackMenu = dialogView.findViewById(R.id.btnSuccessBackMenu);
         MaterialButton btnSuccessViewHistory = dialogView.findViewById(R.id.btnSuccessViewHistory);
 
+        tvSuccessOrderId.setText(orderCode);
         tvSuccessCustomer.setText(customerName);
         tvSuccessType.setText(orderTypeDisplay);
         tvSuccessPayment.setText(selectedPayment);
@@ -266,5 +307,38 @@ public class CheckoutActivity extends AppCompatActivity {
         });
 
         successDialog.show();
+    }
+
+    private void processSelectedProof(Uri uri) {
+        try {
+            InputStream inputStream = getContentResolver().openInputStream(uri);
+            Bitmap original = BitmapFactory.decodeStream(inputStream);
+            if (inputStream != null) inputStream.close();
+            if (original == null) {
+                Toast.makeText(this, "Could not read selected image.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            // Resize to max 600px width/height to keep Firestore document lightweight
+            int maxDim = 600;
+            int w = original.getWidth();
+            int h = original.getHeight();
+            float scale = Math.min((float) maxDim / w, (float) maxDim / h);
+            Bitmap resized = scale < 1f
+                    ? Bitmap.createScaledBitmap(original, Math.round(w * scale), Math.round(h * scale), true)
+                    : original;
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            resized.compress(Bitmap.CompressFormat.JPEG, 70, baos);
+            paymentProofBase64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+
+            ivProofPreview.setImageBitmap(resized);
+            ivProofPreview.setVisibility(View.VISIBLE);
+            tvProofStatus.setText("Payment proof attached");
+            tvProofStatus.setTextColor(getResources().getColor(R.color.status_siap));
+            btnUploadProof.setText("Change Payment Proof");
+        } catch (Exception e) {
+            Toast.makeText(this, "Failed to process image: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
     }
 }

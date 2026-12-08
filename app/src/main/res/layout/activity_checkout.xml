@@ -335,6 +335,38 @@
                             android:textColor="@color/brand_espresso"
                             android:textSize="13sp"
                             android:textStyle="bold" />
+
+                        <!-- Upload Payment Proof -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnUploadProof"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="14dp"
+                            android:text="Upload Payment Proof"
+                            android:textAllCaps="false"
+                            android:textColor="@color/brand_terracotta"
+                            android:textSize="13sp"
+                            app:cornerRadius="12dp"
+                            app:strokeColor="@color/brand_terracotta" />
+
+                        <TextView
+                            android:id="@+id/tvProofStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Required for QRIS / Transfer orders"
+                            android:textColor="@color/brand_caption"
+                            android:textSize="12sp" />
+
+                        <ImageView
+                            android:id="@+id/ivProofPreview"
+                            android:layout_width="140dp"
+                            android:layout_height="140dp"
+                            android:layout_marginTop="8dp"
+                            android:contentDescription="Payment Proof Preview"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
                     </LinearLayout>
 
                 </LinearLayout>

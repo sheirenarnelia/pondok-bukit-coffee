@@ -26,12 +26,14 @@ public class Order {
     public static final String STATUS_SELESAI = "Selesai";
 
     private String id;
+    private String orderCode;
     private String userId;
     private String userName;
     private String orderType;      // "Dine-in" or "Pickup"
     private String tableNumber;
     private String pickupName;
     private String paymentMethod;
+    private String paymentProofBase64;
     private String note;
     private String status;
     private double total;
@@ -62,6 +64,8 @@ public class Order {
     // ---------- Getters and setters ----------
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+    public String getOrderCode() { return orderCode; }
+    public void setOrderCode(String orderCode) { this.orderCode = orderCode; }
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
     public String getUserName() { return userName; }
@@ -74,6 +78,8 @@ public class Order {
     public void setPickupName(String pickupName) { this.pickupName = pickupName; }
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getPaymentProofBase64() { return paymentProofBase64; }
+    public void setPaymentProofBase64(String paymentProofBase64) { this.paymentProofBase64 = paymentProofBase64; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
     public String getStatus() { return status; }
@@ -91,9 +97,10 @@ public class Order {
 
     // ---------- Helpers for display ----------
 
-    /** "001" for sample data, first 6 characters (uppercase) for Firestore ids. */
+    /** Easy-to-read orderCode (e.g. ORD-4821) if present, else first 6 chars of Firestore id. */
     @Exclude
     public String getShortId() {
+        if (orderCode != null && !orderCode.isEmpty()) return orderCode;
         if (id == null) return "-";
         return id.length() <= 6 ? id : id.substring(0, 6).toUpperCase();
     }
