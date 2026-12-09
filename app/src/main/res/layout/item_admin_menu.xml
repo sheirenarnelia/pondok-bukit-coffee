@@ -1,7 +1,7 @@
-
-<com.google.android.material.card.MaterialCardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardAdminMenu"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
@@ -17,23 +17,49 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <TextView
-            android:id="@+id/tvAdminMenuName"
+        <RelativeLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Menu Name"
-            android:textColor="@color/brand_espresso"
-            android:textSize="18sp"
-            android:textStyle="bold"/>
+            android:layout_height="wrap_content">
 
+            <!-- Menu Name -->
+            <TextView
+                android:id="@+id/tvAdminMenuName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_toStartOf="@+id/switchAvailability"
+                android:fontFamily="sans-serif-medium"
+                android:text="Menu Name"
+                android:textColor="@color/brand_espresso"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <!-- Availability Switch -->
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchAvailability"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:checked="true"
+                android:text="Available"
+                android:textColor="@color/brand_roast"
+                android:textSize="12sp"
+                app:useMaterialThemeColors="true" />
+        </RelativeLayout>
+
+        <!-- Category Tag -->
         <TextView
             android:id="@+id/tvAdminMenuCategory"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_category_tag"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
             android:text="Category"
-            android:textColor="@color/brand_roast"
-            android:textSize="14sp"/>
+            android:textColor="@color/brand_terracotta"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvAdminMenuPrice"
@@ -43,7 +69,7 @@
             android:text="Rp 25.000"
             android:textColor="@color/brand_terracotta"
             android:textSize="17sp"
-            android:textStyle="bold"/>
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvAdminMenuDescription"
@@ -52,38 +78,36 @@
             android:layout_marginTop="6dp"
             android:text="Menu description"
             android:textColor="@color/brand_roast"
-            android:textSize="14sp"/>
+            android:textSize="14sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEditMenu"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
-                android:layout_weight="1"
                 android:layout_marginEnd="8dp"
+                android:layout_weight="1"
                 android:text="Edit"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
                 app:backgroundTint="@color/brand_terracotta"
-                app:cornerRadius="14dp"/>
+                app:cornerRadius="14dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDeleteMenu"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
                 android:layout_height="48dp"
-                android:layout_weight="1"
                 android:text="Delete"
                 android:textAllCaps="false"
                 android:textColor="#B3261E"
-                app:strokeColor="#B3261E"
-                app:cornerRadius="14dp"/>
-
+                app:cornerRadius="14dp" />
         </LinearLayout>
 
     </LinearLayout>

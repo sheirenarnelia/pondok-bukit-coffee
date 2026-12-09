@@ -1,4 +1,3 @@
-
 package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.content.Intent;
@@ -167,14 +166,19 @@ public class MenuListActivity extends AppCompatActivity {
                             if (item.getId() == null) {
                                 item.setId(doc.getId());
                             }
-                            updatedList.add(item);
+                            // Treat missing field as true, but filter out sold-out items (available == false) for customers
+                            Boolean isAvail = doc.getBoolean("available");
+                            boolean available = isAvail == null || isAvail;
+                            item.setAvailable(available);
+
+                            if (available) {
+                                updatedList.add(item);
+                            }
                         }
                     }
 
-                    if (!updatedList.isEmpty()) {
-                        allMenuList = updatedList;
-                        applyFilters();
-                    }
+                    allMenuList = updatedList;
+                    applyFilters();
                 });
     }
 
