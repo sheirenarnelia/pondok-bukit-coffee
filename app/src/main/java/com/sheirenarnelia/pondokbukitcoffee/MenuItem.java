@@ -12,9 +12,11 @@ public class MenuItem implements Serializable {
     private long price;
     private String description;
     private String imageUrl;
+    private boolean available = true;
 
     // Required empty constructor for Firestore
     public MenuItem() {
+        this.available = true;
     }
 
     public MenuItem(String id, String name, String category, long price, String description, String imageUrl) {
@@ -24,6 +26,17 @@ public class MenuItem implements Serializable {
         this.price = price;
         this.description = description;
         this.imageUrl = imageUrl;
+        this.available = true;
+    }
+
+    public MenuItem(String id, String name, String category, long price, String description, String imageUrl, boolean available) {
+        this.id = id;
+        this.name = name;
+        this.category = category;
+        this.price = price;
+        this.description = description;
+        this.imageUrl = imageUrl;
+        this.available = available;
     }
 
     public String getId() {
@@ -72,5 +85,13 @@ public class MenuItem implements Serializable {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public boolean isAvailable() {
+        return available;
+    }
+
+    public void setAvailable(boolean available) {
+        this.available = available;
     }
 }

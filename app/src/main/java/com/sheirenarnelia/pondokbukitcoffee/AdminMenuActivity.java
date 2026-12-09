@@ -4,6 +4,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -21,7 +24,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
@@ -38,8 +44,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
@@ -49,9 +57,13 @@ import okhttp3.RequestBody;
 
 public class AdminMenuActivity extends AppCompatActivity {
 
+    private static final String TAG = "AdminMenu";
+
     private RecyclerView rvAdminMenu;
-    private TextView tvEmptyMenu;
-    private MaterialButton btnAddMenu;
+    private TextView tvEmptyMenu, tvMenuCount;
+    private FloatingActionButton btnAddMenu;
+    private TextInputEditText etSearchMenu;
+    private ChipGroup chipGroupMenuCategory;
 
     private FirebaseFirestore db;
     private ListenerRegistration menuListener;
@@ -59,7 +71,8 @@ public class AdminMenuActivity extends AppCompatActivity {
 
     private boolean adminVerified = false;
 
-    private final List<MenuItem> menuList = new ArrayList<>();
+    private final List<MenuItem> allMenuList = new ArrayList<>();
+    private final List<MenuItem> filteredMenuList = new ArrayList<>();
 
     private Uri selectedImageUri = null;
     private ImageView imgPreviewDialogRef = null;
@@ -75,7 +88,10 @@ public class AdminMenuActivity extends AppCompatActivity {
 
         rvAdminMenu = findViewById(R.id.rvAdminMenu);
         tvEmptyMenu = findViewById(R.id.tvEmptyMenu);
+        tvMenuCount = findViewById(R.id.tvMenuCount);
         btnAddMenu = findViewById(R.id.btnAddMenu);
+        etSearchMenu = findViewById(R.id.etSearchMenu);
+        chipGroupMenuCategory = findViewById(R.id.chipGroupMenuCategory);
 
         imagePickerLauncher = registerForActivityResult(
                 new ActivityResultContracts.GetContent(),
@@ -96,7 +112,7 @@ public class AdminMenuActivity extends AppCompatActivity {
 
         rvAdminMenu.setLayoutManager(new LinearLayoutManager(this));
 
-        adapter = new AdminMenuAdapter(menuList,
+        adapter = new AdminMenuAdapter(filteredMenuList,
                 new AdminMenuAdapter.MenuActionListener() {
 
                     @Override
@@ -108,9 +124,29 @@ public class AdminMenuActivity extends AppCompatActivity {
                     public void onDelete(MenuItem item) {
                         confirmDelete(item);
                     }
+
+                    @Override
+                    public void onToggleAvailability(MenuItem item, boolean isAvailable) {
+                        updateItemAvailability(item, isAvailable);
+                    }
                 });
 
         rvAdminMenu.setAdapter(adapter);
+
+        etSearchMenu.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                filterMenus();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {}
+        });
+
+        chipGroupMenuCategory.setOnCheckedChangeListener((group, checkedId) -> filterMenus());
 
         btnAddMenu.setEnabled(false);
         btnAddMenu.setOnClickListener(v -> showMenuDialog(null));
@@ -180,6 +216,8 @@ public class AdminMenuActivity extends AppCompatActivity {
     // Read menu data from Firebase
     private void loadMenus() {
 
+        if (!adminVerified) return;
+
         if (menuListener != null) {
             menuListener.remove();
         }
@@ -188,7 +226,8 @@ public class AdminMenuActivity extends AppCompatActivity {
                 .addSnapshotListener((snapshot, error) -> {
 
                     if (error != null) {
-                        menuList.clear();
+                        allMenuList.clear();
+                        filteredMenuList.clear();
                         adapter.notifyDataSetChanged();
 
                         tvEmptyMenu.setVisibility(View.VISIBLE);
@@ -205,7 +244,7 @@ public class AdminMenuActivity extends AppCompatActivity {
                         return;
                     }
 
-                    menuList.clear();
+                    allMenuList.clear();
 
                     for (DocumentSnapshot document : snapshot) {
 
@@ -213,15 +252,133 @@ public class AdminMenuActivity extends AppCompatActivity {
 
                         if (item != null) {
                             item.setId(document.getId());
-                            menuList.add(item);
+                            // Treat missing "available" field as true
+                            Boolean isAvail = document.getBoolean("available");
+                            item.setAvailable(isAvail == null || isAvail);
+                            allMenuList.add(item);
                         }
                     }
 
-                    adapter.notifyDataSetChanged();
+                    buildCategoryChips();
+                    filterMenus();
+                });
+    }
 
-                    tvEmptyMenu.setText("No menu items yet.");
-                    tvEmptyMenu.setVisibility(menuList.isEmpty()
-                            ? View.VISIBLE : View.GONE);
+    // Build category chips dynamically from dataset
+    private void buildCategoryChips() {
+        Set<String> categories = new LinkedHashSet<>();
+        categories.add("All");
+        for (MenuItem item : allMenuList) {
+            if (item.getCategory() != null && !item.getCategory().trim().isEmpty()) {
+                categories.add(item.getCategory().trim());
+            }
+        }
+
+        String previouslySelected = "All";
+        int checkedChipId = chipGroupMenuCategory.getCheckedChipId();
+        if (checkedChipId != View.NO_ID) {
+            Chip checkedChip = chipGroupMenuCategory.findViewById(checkedChipId);
+            if (checkedChip != null) {
+                previouslySelected = checkedChip.getText().toString();
+            }
+        }
+
+        chipGroupMenuCategory.removeAllViews();
+
+        for (String cat : categories) {
+            Chip chip = new Chip(this);
+            chip.setText(cat);
+            chip.setCheckable(true);
+            chip.setClickable(true);
+            chip.setFocusable(true);
+            chip.setTextColor(getResources().getColor(R.color.brand_espresso));
+            chip.setChipBackgroundColorResource(R.color.brand_surface);
+            chip.setChipStrokeColorResource(R.color.brand_border);
+            chip.setChipStrokeWidth(1.0f);
+
+            chipGroupMenuCategory.addView(chip);
+
+            if (cat.equalsIgnoreCase(previouslySelected)) {
+                chip.setChecked(true);
+            }
+        }
+
+        if (chipGroupMenuCategory.getCheckedChipId() == View.NO_ID && chipGroupMenuCategory.getChildCount() > 0) {
+            ((Chip) chipGroupMenuCategory.getChildAt(0)).setChecked(true);
+        }
+    }
+
+    // Filter menu list by search query and category chip
+    private void filterMenus() {
+        filteredMenuList.clear();
+
+        String query = etSearchMenu != null && etSearchMenu.getText() != null
+                ? etSearchMenu.getText().toString().trim().toLowerCase() : "";
+
+        String selectedCategory = "All";
+        int checkedChipId = chipGroupMenuCategory.getCheckedChipId();
+        if (checkedChipId != View.NO_ID) {
+            Chip checkedChip = chipGroupMenuCategory.findViewById(checkedChipId);
+            if (checkedChip != null) {
+                selectedCategory = checkedChip.getText().toString();
+            }
+        }
+
+        for (MenuItem item : allMenuList) {
+            boolean matchesSearch = query.isEmpty();
+            if (!matchesSearch) {
+                String name = item.getName() != null ? item.getName().toLowerCase() : "";
+                String category = item.getCategory() != null ? item.getCategory().toLowerCase() : "";
+                String desc = item.getDescription() != null ? item.getDescription().toLowerCase() : "";
+
+                if (name.contains(query) || category.contains(query) || desc.contains(query)) {
+                    matchesSearch = true;
+                }
+            }
+
+            boolean matchesCategory = "All".equalsIgnoreCase(selectedCategory);
+            if (!matchesCategory && item.getCategory() != null) {
+                matchesCategory = selectedCategory.equalsIgnoreCase(item.getCategory().trim());
+            }
+
+            if (matchesSearch && matchesCategory) {
+                filteredMenuList.add(item);
+            }
+        }
+
+        adapter.notifyDataSetChanged();
+
+        if (tvMenuCount != null) {
+            tvMenuCount.setText(allMenuList.size() + " items");
+        }
+
+        if (allMenuList.isEmpty()) {
+            tvEmptyMenu.setText("No menu yet. Tap + to add one.");
+            tvEmptyMenu.setVisibility(View.VISIBLE);
+            rvAdminMenu.setVisibility(View.GONE);
+        } else if (filteredMenuList.isEmpty()) {
+            tvEmptyMenu.setText("No menu found");
+            tvEmptyMenu.setVisibility(View.VISIBLE);
+            rvAdminMenu.setVisibility(View.GONE);
+        } else {
+            tvEmptyMenu.setVisibility(View.GONE);
+            rvAdminMenu.setVisibility(View.VISIBLE);
+        }
+    }
+
+    // Update availability toggle in Firestore
+    private void updateItemAvailability(MenuItem item, boolean isAvailable) {
+        if (!adminVerified) return;
+
+        Log.d(TAG, "Updating availability for item " + item.getId() + " to " + isAvailable);
+
+        db.collection("menus")
+                .document(item.getId())
+                .update("available", isAvailable)
+                .addOnSuccessListener(unused -> Log.d(TAG, "Availability updated successfully for " + item.getName()))
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Failed to update availability for " + item.getName() + ": " + e.getMessage(), e);
+                    Toast.makeText(this, "Failed to update availability: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 });
     }
 
@@ -386,12 +543,13 @@ public class AdminMenuActivity extends AppCompatActivity {
             btnSave.setText("Uploading image...");
 
             String existingImageUrl = isEdit ? item.getImageUrl() : "";
+            boolean isAvailable = isEdit ? item.isAvailable() : true;
 
             if (selectedImageUri != null) {
                 uploadImageToCloudinary(selectedImageUri, new OnImageUploadListener() {
                     @Override
                     public void onSuccess(String secureUrl) {
-                        saveMenuData(item, isEdit, name, category, price, description, secureUrl, dialog, btnSave);
+                        saveMenuData(item, isEdit, name, category, price, description, secureUrl, isAvailable, dialog, btnSave);
                     }
 
                     @Override
@@ -403,7 +561,7 @@ public class AdminMenuActivity extends AppCompatActivity {
                 });
             } else {
                 btnSave.setText("Saving...");
-                saveMenuData(item, isEdit, name, category, price, description, existingImageUrl != null ? existingImageUrl : "", dialog, btnSave);
+                saveMenuData(item, isEdit, name, category, price, description, existingImageUrl != null ? existingImageUrl : "", isAvailable, dialog, btnSave);
             }
         });
 
@@ -479,7 +637,7 @@ public class AdminMenuActivity extends AppCompatActivity {
         void onError(String error);
     }
 
-    private void saveMenuData(MenuItem item, boolean isEdit, String name, String category, long price, String description, String imageUrl, AlertDialog dialog, MaterialButton btnSave) {
+    private void saveMenuData(MenuItem item, boolean isEdit, String name, String category, long price, String description, String imageUrl, boolean available, AlertDialog dialog, MaterialButton btnSave) {
         DocumentReference reference;
 
         if (isEdit) {
@@ -496,6 +654,7 @@ public class AdminMenuActivity extends AppCompatActivity {
         data.put("price", price);
         data.put("description", description);
         data.put("imageUrl", imageUrl);
+        data.put("available", available);
 
         com.google.android.gms.tasks.Task<Void> task =
                 isEdit ? reference.update(data) : reference.set(data);
@@ -519,7 +678,7 @@ public class AdminMenuActivity extends AppCompatActivity {
                 });
     }
 
-    // Delete Menu
+    // Delete Menu confirmation
     private void confirmDelete(MenuItem item) {
 
         if (!adminVerified) return;
@@ -559,7 +718,8 @@ public class AdminMenuActivity extends AppCompatActivity {
             menuListener = null;
         }
 
-        menuList.clear();
+        allMenuList.clear();
+        filteredMenuList.clear();
         adapter.notifyDataSetChanged();
 
         tvEmptyMenu.setVisibility(View.VISIBLE);

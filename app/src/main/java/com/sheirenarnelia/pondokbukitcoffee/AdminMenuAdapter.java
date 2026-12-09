@@ -1,4 +1,3 @@
-
 package com.sheirenarnelia.pondokbukitcoffee;
 
 import android.view.LayoutInflater;
@@ -10,6 +9,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.text.NumberFormat;
 import java.util.List;
@@ -21,6 +22,7 @@ public class AdminMenuAdapter extends
     public interface MenuActionListener {
         void onEdit(MenuItem item);
         void onDelete(MenuItem item);
+        void onToggleAvailability(MenuItem item, boolean isAvailable);
     }
 
     private final List<MenuItem> menuList;
@@ -52,7 +54,13 @@ public class AdminMenuAdapter extends
 
         holder.tvName.setText(item.getName());
         holder.tvCategory.setText(item.getCategory());
-        holder.tvDescription.setText(item.getDescription());
+
+        if (item.getDescription() != null && !item.getDescription().trim().isEmpty()) {
+            holder.tvDescription.setVisibility(View.VISIBLE);
+            holder.tvDescription.setText(item.getDescription());
+        } else {
+            holder.tvDescription.setVisibility(View.GONE);
+        }
 
         String price = NumberFormat
                 .getNumberInstance(new Locale("id", "ID"))
@@ -60,11 +68,32 @@ public class AdminMenuAdapter extends
 
         holder.tvPrice.setText("Rp " + price);
 
-        holder.btnEdit.setOnClickListener(v ->
-                listener.onEdit(item));
+        // 1. Remove listener first to avoid RecyclerView recycling toggle bug
+        holder.switchAvailability.setOnCheckedChangeListener(null);
 
-        holder.btnDelete.setOnClickListener(v ->
-                listener.onDelete(item));
+        // 2. Set checked state and visual appearance
+        boolean available = item.isAvailable();
+        holder.switchAvailability.setChecked(available);
+        holder.switchAvailability.setText(available ? "Available" : "Sold out");
+        holder.cardAdminMenu.setAlpha(available ? 1.0f : 0.5f);
+
+        // 3. Re-attach listener after state is initialized
+        holder.switchAvailability.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            holder.switchAvailability.setText(isChecked ? "Available" : "Sold out");
+            holder.cardAdminMenu.setAlpha(isChecked ? 1.0f : 0.5f);
+            item.setAvailable(isChecked);
+            if (listener != null) {
+                listener.onToggleAvailability(item, isChecked);
+            }
+        });
+
+        holder.btnEdit.setOnClickListener(v -> {
+            if (listener != null) listener.onEdit(item);
+        });
+
+        holder.btnDelete.setOnClickListener(v -> {
+            if (listener != null) listener.onDelete(item);
+        });
     }
 
     @Override
@@ -74,25 +103,21 @@ public class AdminMenuAdapter extends
 
     static class MenuViewHolder extends RecyclerView.ViewHolder {
 
+        MaterialCardView cardAdminMenu;
         TextView tvName, tvCategory, tvPrice, tvDescription;
+        SwitchMaterial switchAvailability;
         MaterialButton btnEdit, btnDelete;
 
         public MenuViewHolder(@NonNull View itemView) {
             super(itemView);
 
+            cardAdminMenu = itemView.findViewById(R.id.cardAdminMenu);
             tvName = itemView.findViewById(R.id.tvAdminMenuName);
-
-            tvCategory = itemView.findViewById(
-                    R.id.tvAdminMenuCategory);
-
-            tvPrice = itemView.findViewById(
-                    R.id.tvAdminMenuPrice);
-
-            tvDescription = itemView.findViewById(
-                    R.id.tvAdminMenuDescription);
-
+            tvCategory = itemView.findViewById(R.id.tvAdminMenuCategory);
+            tvPrice = itemView.findViewById(R.id.tvAdminMenuPrice);
+            tvDescription = itemView.findViewById(R.id.tvAdminMenuDescription);
+            switchAvailability = itemView.findViewById(R.id.switchAvailability);
             btnEdit = itemView.findViewById(R.id.btnEditMenu);
-
             btnDelete = itemView.findViewById(R.id.btnDeleteMenu);
         }
     }
