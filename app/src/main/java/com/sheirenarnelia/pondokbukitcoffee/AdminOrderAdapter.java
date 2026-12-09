@@ -50,7 +50,7 @@ public class AdminOrderAdapter extends RecyclerView.Adapter<AdminOrderAdapter.Or
         selectedIds.clear();
         if (select) {
             for (Order o : orderList) {
-                if (o.getId() != null) {
+                if (o.getId() != null && !Order.STATUS_SELESAI.equals(o.getStatus())) {
                     selectedIds.add(o.getId());
                 }
             }
@@ -101,20 +101,27 @@ public class AdminOrderAdapter extends RecyclerView.Adapter<AdminOrderAdapter.Or
         bg.setColor(Order.statusColor(o.getStatus()));
         h.tvStatus.setBackground(bg);
 
-        // Checkbox selection for bulk actions
+        // Checkbox selection for bulk actions (only for non-completed orders)
+        boolean isCompleted = Order.STATUS_SELESAI.equals(o.getStatus());
         h.cbSelectOrder.setOnCheckedChangeListener(null);
-        h.cbSelectOrder.setChecked(o.getId() != null && selectedIds.contains(o.getId()));
-        h.cbSelectOrder.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (o.getId() == null) return;
-            if (isChecked) {
-                selectedIds.add(o.getId());
-            } else {
-                selectedIds.remove(o.getId());
-            }
-            if (actionListener != null) {
-                actionListener.onSelectionChanged(selectedIds.size());
-            }
-        });
+        if (isCompleted) {
+            h.cbSelectOrder.setVisibility(View.GONE);
+            h.cbSelectOrder.setChecked(false);
+        } else {
+            h.cbSelectOrder.setVisibility(View.VISIBLE);
+            h.cbSelectOrder.setChecked(o.getId() != null && selectedIds.contains(o.getId()));
+            h.cbSelectOrder.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (o.getId() == null) return;
+                if (isChecked) {
+                    selectedIds.add(o.getId());
+                } else {
+                    selectedIds.remove(o.getId());
+                }
+                if (actionListener != null) {
+                    actionListener.onSelectionChanged(selectedIds.size());
+                }
+            });
+        }
 
         // Payment info & View Proof button
         String payMethod = o.getPaymentMethod() != null ? o.getPaymentMethod() : "Cash";

@@ -45,6 +45,7 @@ public class AdminOrderListActivity extends AppCompatActivity {
     private EditText etSearchOrder;
     private ChipGroup chipGroupOrderStatus;
     private CheckBox cbSelectAllOrders;
+    private View llBulkActions;
     private MaterialButton btnBulkReady, btnBulkComplete;
     private AdminOrderAdapter adapter;
 
@@ -70,6 +71,7 @@ public class AdminOrderListActivity extends AppCompatActivity {
         etSearchOrder = findViewById(R.id.etSearchOrder);
         chipGroupOrderStatus = findViewById(R.id.chipGroupOrderStatus);
         cbSelectAllOrders = findViewById(R.id.cbSelectAllOrders);
+        llBulkActions = findViewById(R.id.llBulkActions);
         btnBulkReady = findViewById(R.id.btnBulkReady);
         btnBulkComplete = findViewById(R.id.btnBulkComplete);
 
@@ -81,11 +83,28 @@ public class AdminOrderListActivity extends AppCompatActivity {
         adapter.setOnOrderActionListener(new AdminOrderAdapter.OnOrderActionListener() {
             @Override
             public void onSelectionChanged(int selectedCount) {
-                int vis = selectedCount > 0 ? View.VISIBLE : View.GONE;
-                btnBulkReady.setVisibility(vis);
-                btnBulkComplete.setVisibility(vis);
-                btnBulkReady.setText("Mark Ready (" + selectedCount + ")");
-                btnBulkComplete.setText("Complete (" + selectedCount + ")");
+                if (selectedCount <= 0) {
+                    btnBulkReady.setVisibility(View.GONE);
+                    btnBulkComplete.setVisibility(View.GONE);
+                    return;
+                }
+                int processingCount = 0;
+                int completableCount = 0;
+                Set<String> selected = adapter.getSelectedIds();
+                for (Order o : orders) {
+                    if (o.getId() != null && selected.contains(o.getId())) {
+                        if (Order.STATUS_DIPROSES.equals(o.getStatus())) {
+                            processingCount++;
+                            completableCount++;
+                        } else if (Order.STATUS_SIAP.equals(o.getStatus())) {
+                            completableCount++;
+                        }
+                    }
+                }
+                btnBulkReady.setVisibility(processingCount > 0 ? View.VISIBLE : View.GONE);
+                btnBulkReady.setText("Mark Ready (" + processingCount + ")");
+                btnBulkComplete.setVisibility(completableCount > 0 ? View.VISIBLE : View.GONE);
+                btnBulkComplete.setText("Complete (" + completableCount + ")");
             }
 
             @Override
@@ -411,6 +430,9 @@ public class AdminOrderListActivity extends AppCompatActivity {
             }
             cbSelectAllOrders.setChecked(false);
             adapter.clearSelection();
+            if (llBulkActions != null) {
+                llBulkActions.setVisibility(Order.STATUS_SELESAI.equals(currentStatusFilter) ? View.GONE : View.VISIBLE);
+            }
             applyOrderFilters();
         });
     }
@@ -452,18 +474,30 @@ public class AdminOrderListActivity extends AppCompatActivity {
         Set<String> selected = adapter.getSelectedIds();
         if (selected.isEmpty()) return;
 
+        List<String> eligibleIds = new ArrayList<>();
+        for (Order o : orders) {
+            if (o.getId() != null && selected.contains(o.getId())) {
+                if (Order.STATUS_SIAP.equals(targetStatus) && Order.STATUS_DIPROSES.equals(o.getStatus())) {
+                    eligibleIds.add(o.getId());
+                } else if (Order.STATUS_SELESAI.equals(targetStatus) && !Order.STATUS_SELESAI.equals(o.getStatus())) {
+                    eligibleIds.add(o.getId());
+                }
+            }
+        }
+        if (eligibleIds.isEmpty()) return;
+
         new AlertDialog.Builder(this)
                 .setTitle("Bulk Update Orders")
-                .setMessage("Mark " + selected.size() + " selected order(s) as " + label + "?")
+                .setMessage("Mark " + eligibleIds.size() + " selected order(s) as " + label + "?")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Yes", (dialog, which) -> {
                     WriteBatch batch = db.batch();
-                    for (String docId : selected) {
+                    for (String docId : eligibleIds) {
                         batch.update(db.collection("orders").document(docId), "status", targetStatus);
                     }
                     batch.commit()
                             .addOnSuccessListener(unused -> {
-                                Toast.makeText(this, selected.size() + " order(s) updated to " + label, Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, eligibleIds.size() + " order(s) updated to " + label, Toast.LENGTH_SHORT).show();
                                 cbSelectAllOrders.setChecked(false);
                                 adapter.clearSelection();
                             })
